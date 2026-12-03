@@ -154,3 +154,169 @@
     color: var(--color-foreground);
   }
 }
+
+
+/*
+ * Identidade Pixora: dark premium com rosa neon.
+ * #080808 → fundo, #111111 → superfícies, #FF2D8D → primária, #FF72B6 → destaque, #858585 → texto secundário.
+ */
+:root {
+  color-scheme: dark;
+  --radius: 1rem;
+  --background: oklch(0.12 0 0);
+  --foreground: oklch(1 0 0);
+  --card: oklch(0.18 0 0);
+  --card-foreground: oklch(1 0 0);
+  --popover: oklch(0.18 0 0);
+  --popover-foreground: oklch(1 0 0);
+  --primary: oklch(0.67 0.25 357);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.22 0 0);
+  --secondary-foreground: oklch(1 0 0);
+  --muted: oklch(0.22 0 0);
+  --muted-foreground: oklch(0.63 0 0);
+  --accent: oklch(0.25 0.04 357);
+  --accent-foreground: oklch(0.76 0.16 358);
+  --destructive: oklch(0.65 0.22 25);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 12%);
+  --ring: oklch(0.67 0.25 357);
+  --chart-1: oklch(0.67 0.25 357);
+  --chart-2: oklch(0.76 0.16 358);
+  --chart-3: oklch(0.55 0.25 330);
+  --chart-4: oklch(0.63 0 0);
+  --chart-5: oklch(0.85 0.1 358);
+  --sidebar: oklch(0.15 0 0);
+  --sidebar-foreground: oklch(0.95 0 0);
+  --sidebar-primary: oklch(0.67 0.25 357);
+  --sidebar-primary-foreground: oklch(1 0 0);
+  --sidebar-accent: oklch(0.25 0.04 357);
+  --sidebar-accent-foreground: oklch(0.85 0.1 358);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.67 0.25 357);
+  --neon: oklch(0.67 0.25 357);
+  --neon-soft: oklch(0.76 0.16 358);
+}
+
+@layer utilities {
+  .glass {
+    background: linear-gradient(145deg, oklch(1 0 0 / 7%), oklch(1 0 0 / 2%));
+    border: 1px solid oklch(1 0 0 / 10%);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    box-shadow:
+      0 1px 0 oklch(1 0 0 / 8%) inset,
+      0 24px 48px -24px oklch(0 0 0 / 80%);
+  }
+  .glass-lit {
+    position: relative;
+  }
+  .glass-lit::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 1px;
+    background: linear-gradient(140deg, oklch(0.67 0.25 357 / 55%), transparent 40%, oklch(0.67 0.25 357 / 15%));
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask-composite: exclude;
+    pointer-events: none;
+  }
+  .neon-text {
+    background: linear-gradient(120deg, oklch(0.76 0.16 358), oklch(0.67 0.25 357) 55%, oklch(0.58 0.26 330));
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+  .neon-glow {
+    box-shadow:
+      0 0 0 1px oklch(0.67 0.25 357 / 50%),
+      0 8px 32px -6px oklch(0.67 0.25 357 / 55%);
+  }
+  .btn-neon {
+    background: linear-gradient(135deg, oklch(0.72 0.22 358), oklch(0.6 0.27 345));
+    color: oklch(1 0 0);
+    box-shadow: 0 10px 30px -10px oklch(0.67 0.25 357 / 75%), 0 1px 0 oklch(1 0 0 / 30%) inset;
+    transition:
+      transform 0.18s ease,
+      box-shadow 0.18s ease,
+      filter 0.18s ease;
+  }
+  .btn-neon:hover {
+    transform: translateY(-1px);
+    filter: brightness(1.08);
+    box-shadow: 0 16px 38px -10px oklch(0.67 0.25 357 / 90%), 0 1px 0 oklch(1 0 0 / 30%) inset;
+  }
+  .btn-neon:active {
+    transform: translateY(0) scale(0.98);
+  }
+  .bg-aurora {
+    background:
+      radial-gradient(60% 50% at 80% 0%, oklch(0.67 0.25 357 / 22%), transparent 70%),
+      radial-gradient(50% 40% at 0% 30%, oklch(0.55 0.25 330 / 18%), transparent 70%),
+      var(--background);
+  }
+  .bg-grid {
+    background-image:
+      linear-gradient(oklch(1 0 0 / 4%) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(1 0 0 / 4%) 1px, transparent 1px);
+    background-size: 44px 44px;
+    mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent 80%);
+    -webkit-mask-image: radial-gradient(70% 60% at 50% 30%, #000, transparent 80%);
+  }
+  .rot-n4 {
+    --r: -4deg;
+  }
+  .rot-p3 {
+    --r: 3deg;
+  }
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+  .animate-float-slow {
+    animation: float 9s ease-in-out infinite reverse;
+  }
+  .animate-fade-up {
+    animation: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .animate-page {
+    animation: fade-up 0.35s ease-out both;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0) rotate(var(--r, 0deg));
+  }
+  50% {
+    transform: translateY(-14px) rotate(var(--r, 0deg));
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float,
+  .animate-float-slow,
+  .animate-fade-up,
+  .animate-page {
+    animation: none;
+  }
+  .btn-neon {
+    transition: none;
+  }
+}

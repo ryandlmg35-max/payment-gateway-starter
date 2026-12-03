@@ -1,40 +1,215 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useQueryClient } from "@tanstack/react-query";
-import type { ReactElement } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
+import { createFileRoute } from "@tanstack/react-router";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import { ArrowLeftRight, Clock, Percent, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { useMemo } from "react";
+import type { ReactElement, ReactNode } from "react";
+import { EmptyState } from "@/components/app/empty-state";
+import { PageHeader } from "@/components/app/page-header";
+import { StatusBadge } from "@/components/app/status-badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatBRL, formatDateTime, formatDay } from "@/lib/format";
+import { STATUS_LABEL, useTransactions } from "@/lib/use-transactions";
+import type { Transaction } from "@/lib/use-transactions";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
   head: () => ({
     meta: [
-      { title: "Painel — Gateway" },
-      { name: "description", content: "Painel do gateway de pagamento" },
-      { property: "og:title", content: "Painel — Gateway" },
-      { property: "og:description", content: "Painel do gateway de pagamento" },
+      { title: "Painel — Pixora" },
+      { name: "description", content: "Resumo de vendas e saldos" },
+      { property: "og:title", content: "Painel — Pixora" },
+      { property: "og:description", content: "Resumo de vendas e saldos" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
   }),
 });
 
-function Dashboard(): ReactElement {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
+function Metric({
+  label,
+  value,
+  hint,
+  icon,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  icon: ReactNode;
+}): ReactElement {
+  return (
+    <div className="glass glass-lit rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5">
+      <div className="flex items-center justify-between text-muted-foreground">
+        <span className="text-xs font-medium uppercase tracking-wider">{label}</span>
+        <span className="text-accent-foreground">{icon}</span>
+      </div>
+      <p className="mt-3 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
+      {hint === undefined ? null : <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
 
-  async function handleSignOut(): Promise<void> {
-    await queryClient.cancelQueries();
-    queryClient.clear();
-    await supabase.auth.signOut();
-    await navigate({ to: "/auth", replace: true });
+function buildSeries(rows: Array<Transaction>): Array<{ day: string; total: number }> {
+  const days = new Map<string, number>();
+  const now = new Date();
+  for (let i = 13; i >= 0; i -= 1) {
+    const d = new Date(now);
+    d.setDate(now.getDate() - i);
+    days.set(d.toISOString().slice(0, 10), 0);
+  }
+  for (const row of rows) {
+    if (row.status !== "paid") {
+      continue;
+    }
+    const key = row.created_at.slice(0, 10);
+    const current = days.get(key);
+    if (current !== undefined) {
+      days.set(key, current + row.amount_cents / 100);
+    }
+  }
+  return Array.from(days, ([day, total]) => ({ day: formatDay(day), total }));
+}
+
+function Dashboard(): ReactElement {
+  const { data, isLoading, error } = useTransactions();
+  const rows = useMemo(() => data ?? [], [data]);
+
+  const stats = useMemo(() => {
+    const paid = rows.filter((r) => r.status === "paid");
+    const pending = rows.filter((r) => r.status === "pending");
+    return {
+      sold: paid.reduce((sum, r) => sum + r.amount_cents, 0),
+      pending: pending.reduce((sum, r) => sum + r.amount_cents, 0),
+      sales: paid.length,
+      conversion: rows.length === 0 ? 0 : (paid.length / rows.length) * 100,
+    };
+  }, [rows]);
+  const series = useMemo(() => buildSeries(rows), [rows]);
+
+  if (error !== null) {
+    return (
+      <EmptyState
+        icon={<ArrowLeftRight className="size-6" />}
+        title="Não foi possível carregar seus dados"
+        description="Tente recarregar a página. Se persistir, entre em contato com o suporte."
+      />
+    );
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background">
-      <h1 className="text-2xl font-semibold text-foreground">Você está conectado</h1>
-      <Button type="button" variant="outline" onClick={() => void handleSignOut()}>
-        Sair
-      </Button>
-    </main>
+    <div>
+      <PageHeader title="Dashboard" description="Visão geral das suas vendas." />
+
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="h-28 rounded-2xl" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <Metric
+            label="Saldo disponível"
+            value="—"
+            hint="Calculado pelo ledger do backend (próxima etapa)"
+            icon={<Wallet className="size-4" />}
+          />
+          <Metric label="Saldo pendente" value={formatBRL(stats.pending)} hint="Cobranças aguardando pagamento" icon={<Clock className="size-4" />} />
+          <Metric label="Total vendido" value={formatBRL(stats.sold)} icon={<TrendingUp className="size-4" />} />
+          <Metric label="Vendas" value={String(stats.sales)} icon={<ShoppingBag className="size-4" />} />
+          <Metric
+            label="Taxa de conversão"
+            value={`${stats.conversion.toFixed(1)}%`}
+            hint="Pagas ÷ cobranças criadas"
+            icon={<Percent className="size-4" />}
+          />
+        </div>
+      )}
+
+      <section className="glass glass-lit mt-6 rounded-3xl p-6">
+        <h2 className="text-base font-semibold text-foreground">Faturamento — últimos 14 dias</h2>
+        {rows.length === 0 && !isLoading ? (
+          <p className="py-16 text-center text-sm text-muted-foreground">
+            O gráfico aparece quando houver vendas pagas.
+          </p>
+        ) : (
+          <div className="mt-4 h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={series} margin={{ left: 0, right: 8, top: 8, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="neonFill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#FF2D8D" stopOpacity={0.5} />
+                    <stop offset="100%" stopColor="#FF2D8D" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+                <XAxis dataKey="day" stroke="#858585" fontSize={11} tickLine={false} axisLine={false} />
+                <YAxis stroke="#858585" fontSize={11} tickLine={false} axisLine={false} width={48} />
+                <Tooltip
+                  contentStyle={{ background: "#111111", border: "1px solid rgba(255,255,255,0.1)", borderRadius: 12 }}
+                  formatter={(value) => [formatBRL(Number(value) * 100), "Faturamento"]}
+                />
+                <Area type="monotone" dataKey="total" stroke="#FF2D8D" strokeWidth={2} fill="url(#neonFill)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+      </section>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-3">
+        <section className="glass glass-lit rounded-3xl p-6 lg:col-span-2">
+          <h2 className="text-base font-semibold text-foreground">Últimas transações</h2>
+          {rows.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Nenhuma transação ainda.</p>
+          ) : (
+            <ul className="mt-4 divide-y divide-border">
+              {rows.slice(0, 6).map((r) => (
+                <li key={r.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm text-foreground">{r.description ?? "Cobrança"}</p>
+                    <p className="text-xs text-muted-foreground">{formatDateTime(r.created_at)}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-medium text-foreground">{formatBRL(r.amount_cents)}</span>
+                    <StatusBadge status={r.status} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className="glass glass-lit rounded-3xl p-6">
+          <h2 className="text-base font-semibold text-foreground">Atividade recente</h2>
+          {rows.length === 0 ? (
+            <p className="py-10 text-center text-sm text-muted-foreground">Sem atividade.</p>
+          ) : (
+            <ul className="mt-4 space-y-4">
+              {rows
+                .toSorted((a, b) => b.updated_at.localeCompare(a.updated_at))
+                .slice(0, 5)
+                .map((r) => (
+                  <li key={r.id} className="flex gap-3">
+                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-primary neon-glow" />
+                    <div>
+                      <p className="text-sm text-foreground">
+                        {STATUS_LABEL[r.status]} · {formatBRL(r.amount_cents)}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{formatDateTime(r.updated_at)}</p>
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
   );
 }
