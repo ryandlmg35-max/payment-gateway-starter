@@ -13,6 +13,7 @@ import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
+import { TiltCard } from "@/components/fx/tilt-card";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBRL, formatDateTime, formatDay } from "@/lib/format";
@@ -45,14 +46,16 @@ function Metric({
   icon: ReactNode;
 }): ReactElement {
   return (
-    <div className="glass glass-lit rounded-2xl p-5 transition-transform duration-200 hover:-translate-y-0.5">
-      <div className="flex items-center justify-between text-muted-foreground">
-        <span className="text-xs font-medium uppercase tracking-wider">{label}</span>
-        <span className="text-accent-foreground">{icon}</span>
+    <TiltCard className="glass glass-lit rounded-2xl">
+      <div className="p-5">
+        <div className="flex items-center justify-between text-muted-foreground">
+          <span className="font-mono text-[11px] uppercase tracking-[0.18em]">{label}</span>
+          <span className="text-accent-foreground [transform:translateZ(24px)]">{icon}</span>
+        </div>
+        <p className="mt-3 font-mono text-2xl font-semibold tracking-tight text-foreground [transform:translateZ(18px)]">{value}</p>
+        {hint === undefined ? null : <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       </div>
-      <p className="mt-3 text-2xl font-semibold tracking-tight text-foreground">{value}</p>
-      {hint === undefined ? null : <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
-    </div>
+    </TiltCard>
   );
 }
 

@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { Logo } from "@/components/brand/logo";
+import { SoundToggle } from "@/components/fx/sound-toggle";
+import { playSound } from "@/lib/sound";
 import { lovable } from "@/integrations/lovable";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,7 @@ function AuthPage(): ReactElement {
     });
     if (result.error !== undefined && result.error !== null) {
       setError("Não foi possível entrar com o Google. Tente novamente.");
+      playSound("error");
       setLoading(false);
       return;
     }
@@ -55,6 +58,10 @@ function AuthPage(): ReactElement {
   return (
     <main className="bg-aurora relative flex min-h-screen items-center justify-center overflow-hidden px-4">
       <div className="bg-grid pointer-events-none absolute inset-0" />
+      <div className="grid-floor" aria-hidden="true" />
+      <div className="absolute right-4 top-4 z-10">
+        <SoundToggle />
+      </div>
       <div className="animate-fade-up glass glass-lit relative w-full max-w-sm rounded-3xl p-8 text-center">
         <div className="mb-6 flex justify-center">
           <Logo />
