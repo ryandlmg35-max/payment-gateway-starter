@@ -2,6 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   Check,
   Copy,
+  ExternalLink,
   Link2,
   Package,
   Pencil,
@@ -431,6 +432,15 @@ function LinksPage(): ReactElement {
                       {copied ? <Check className="size-3.5 text-emerald-400" /> : <Copy className="size-3.5" />}
                       {copied ? "Copiado" : "Copiar URL"}
                     </button>
+                    <Link
+                      to="/c/$slug"
+                      params={{ slug: link.slug }}
+                      target="_blank"
+                      title="Abrir checkout"
+                      className="rounded-xl p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-accent-foreground"
+                    >
+                      <ExternalLink className="size-4" />
+                    </Link>
                     <button
                       type="button"
                       title="Editar link"

@@ -1,0 +1,128 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { z } from "zod";
+
+const webhookPayloadSchema = z.object({
+  type: z.string().optional(),
+  action: z.string().optional(),
+  data: z
+    .object({
+      id: z.union([z.string(), z.number()]).optional(),
+    })
+    .optional(),
+});
+
+const metadataSchema = z.object({
+  payment_link_id: z.string().optional(),
+});
+
+export const Route = createFileRoute("/api/webhooks/mercadopago")({
+  server: {
+    handlers: {
+      POST: async ({ request }): Promise<Response> => {
+        const [{ getDefaultPSP, getMercadoPagoWebhookSecret, verifyMercadoPagoSignature }, { supabaseAdmin }] =
+          await Promise.all([
+            import("@/lib/psp/mercadopago.server"),
+            import("@/integrations/supabase/client.server"),
+          ]);
+
+        const secret = getMercadoPagoWebhookSecret();
+        if (secret === null) {
+          return new Response(JSON.stringify({ error: "webhook_not_configured" }), {
+            status: 503,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        const url = new URL(request.url);
+        const rawBody = await request.text();
+        let parsedBody: z.infer<typeof webhookPayloadSchema> = {};
+        if (rawBody.trim() !== "") {
+          try {
+            const result = webhookPayloadSchema.safeParse(JSON.parse(rawBody));
+            if (result.success) {
+              parsedBody = result.data;
+            }
+          } catch {
+            return new Response(JSON.stringify({ error: "invalid_json" }), {
+              status: 400,
+              headers: { "content-type": "application/json" },
+            });
+          }
+        }
+
+        const dataId =
+          url.searchParams.get("data.id") ??
+          (parsedBody.data?.id === undefined ? null : String(parsedBody.data.id));
+
+        const valid = await verifyMercadoPagoSignature({
+          xSignature: request.headers.get("x-signature"),
+          xRequestId: request.headers.get("x-request-id"),
+          dataId,
+          secret,
+        });
+
+        if (!valid || dataId === null) {
+          return new Response(JSON.stringify({ error: "invalid_signature" }), {
+            status: 401,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        const psp = getDefaultPSP();
+        if (!psp.isConfigured()) {
+          return new Response(JSON.stringify({ error: "psp_not_configured" }), {
+            status: 503,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        const info = await psp.getPayment(dataId);
+
+        const { data: tx } = await supabaseAdmin
+          .from("transactions")
+          .select("id, status, metadata")
+          .eq("external_id", info.pspPaymentId)
+          .maybeSingle();
+
+        if (tx === null) {
+          return new Response(JSON.stringify({ ignored: true }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        // Idempotência: só transiciona e incrementa sales_count uma única vez.
+        if (tx.status !== info.status) {
+          const { error: updateErr } = await supabaseAdmin
+            .from("transactions")
+            .update({ status: info.status })
+            .eq("id", tx.id)
+            .eq("status", tx.status);
+
+          if (updateErr === null && tx.status === "pending" && info.status === "paid") {
+            const meta = metadataSchema.safeParse(tx.metadata);
+            const linkId = meta.success ? meta.data.payment_link_id : undefined;
+            if (linkId !== undefined) {
+              const { data: link } = await supabaseAdmin
+                .from("payment_links")
+                .select("sales_count")
+                .eq("id", linkId)
+                .maybeSingle();
+              if (link !== null) {
+                await supabaseAdmin
+                  .from("payment_links")
+                  .update({ sales_count: link.sales_count + 1 })
+                  .eq("id", linkId);
+              }
+            }
+          }
+        }
+
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    },
+  },
+});
