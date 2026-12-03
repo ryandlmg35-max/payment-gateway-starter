@@ -52,3 +52,8 @@ belong to this project, so change one only when the user asks for a different
 standard. Only Oxlint loads `tools/oxlint/`, `@cloudflare/oxlint-config`,
 `@oxlint/plugins` and `oxlint-tsgolint`, so keep them even when a tool reports
 them unused.
+
+## Decisions
+- Auth: Google only via Lovable Cloud broker; protected pages live under src/routes/_authenticated (ssr:false gate). Why: session is in localStorage.
+- No profiles/roles: user chose login only; profiles/user_roles tables are deprecated and unused.
+- transactions: amounts as integer cents; clients may only insert pending rows, status changes happen server-side. Why: payment state must not be client-controlled.

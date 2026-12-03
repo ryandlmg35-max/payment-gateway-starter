@@ -1,0 +1,20 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1796277519451,
+      "tag": "0000_gateway_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796277541068,
+      "tag": "0001_deprecate_profiles_roles",
+      "breakpoints": true
+    }
+  ]
+}
