@@ -1,19 +1,18 @@
 /*
- * Sons de interface sintetizados com Web Audio API (sem arquivos), no estilo "premium":
- * timbres graves e filtrados, decaimento rápido, sem varreduras de pitch, reverb curto.
- * Só tocam após um gesto do usuário e podem ser desligados (preferência no localStorage).
+ * Feedback tátil sutil (Web Audio API, sem arquivos e sem notas de "jogos").
+ * Todos os sons são transientes mecânicos/hápticos graves (< 900 Hz), sem melodias nem bips finos.
  */
 const STORAGE_KEY = "pixora:sound";
 
 export type SoundName = "click" | "nav" | "on" | "off" | "success" | "error";
 
-interface Chain {
+interface AudioRig {
   ctx: AudioContext;
-  dry: AudioNode;
+  out: AudioNode;
   noise: AudioBuffer;
 }
 
-let chain: Chain | null = null;
+let rig: AudioRig | null = null;
 let enabled: boolean | null = null;
 const listeners = new Set<() => void>();
 
@@ -53,146 +52,132 @@ export function setSoundEnabled(value: boolean): void {
   for (const listener of listeners) {
     listener();
   }
-  playSound(value ? "on" : "off", true);
+  if (value) {
+    playSound("on", true);
+  }
 }
 
-function buildChain(): Chain | null {
+function createRig(): AudioRig | null {
   try {
     const ctx = new AudioContext();
-
-    // Master: ganho baixo + low-pass para tirar qualquer brilho "de brinquedo".
     const master = ctx.createGain();
-    master.gain.value = 0.7;
+    master.gain.value = 0.65;
+
+    // Corte firme em 950 Hz: impossível soar fino ou estridente.
     const lowpass = ctx.createBiquadFilter();
     lowpass.type = "lowpass";
-    lowpass.frequency.value = 5200;
-    lowpass.Q.value = 0.5;
+    lowpass.frequency.value = 950;
+    lowpass.Q.value = 0.7;
+
     master.connect(lowpass).connect(ctx.destination);
 
-    // Reverb curto (~0.5s) gerado a partir de ruído com decaimento exponencial.
-    const irLength = Math.floor(ctx.sampleRate * 0.5);
-    const impulse = ctx.createBuffer(2, irLength, ctx.sampleRate);
-    for (let c = 0; c < 2; c += 1) {
-      const data = impulse.getChannelData(c);
-      for (let i = 0; i < irLength; i += 1) {
-        data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / irLength, 3);
-      }
+    // Buffer curto de ruído marrom (filtrado) para textura orgânica de toque mecânico.
+    const length = Math.floor(ctx.sampleRate * 0.25);
+    const noise = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = noise.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < length; i += 1) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.08 * white) / 1.08;
+      data[i] = last * 3.5;
     }
-    const reverb = ctx.createConvolver();
-    reverb.buffer = impulse;
-    const wet = ctx.createGain();
-    wet.gain.value = 0.22;
-    master.connect(reverb).connect(wet).connect(ctx.destination);
 
-    const noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const noiseData = noise.getChannelData(0);
-    for (let i = 0; i < noiseData.length; i += 1) {
-      noiseData[i] = Math.random() * 2 - 1;
-    }
-    return { ctx, dry: master, noise };
+    return { ctx, out: master, noise };
   } catch {
     return null;
   }
 }
 
-function getChain(): Chain | null {
-  chain ??= buildChain();
-  if (chain !== null && chain.ctx.state === "suspended") {
-    void chain.ctx.resume();
+function getRig(): AudioRig | null {
+  rig ??= createRig();
+  if (rig !== null && rig.ctx.state === "suspended") {
+    void rig.ctx.resume();
   }
-  return chain;
+  return rig;
 }
 
-// Nota suave: seno com ataque curto e decaimento exponencial (timbre de "gota"/vidro).
-function note(
-  c: Chain,
-  { freq, dur, vol, delay = 0, partial = 0 }: { freq: number; dur: number; vol: number; delay?: number; partial?: number },
+// Pulso háptico: queda rápida de sub-grave (ex: 120 Hz -> 48 Hz em 25 ms), sem soar como nota musical.
+function thud(
+  r: AudioRig,
+  { from, to, dur, vol, delay = 0 }: { from: number; to: number; dur: number; vol: number; delay?: number },
 ): void {
-  const start = c.ctx.currentTime + delay;
-  const gain = c.ctx.createGain();
+  const start = r.ctx.currentTime + delay;
+  const osc = r.ctx.createOscillator();
+  const gain = r.ctx.createGain();
+  osc.type = "sine";
+  osc.frequency.setValueAtTime(from, start);
+  osc.frequency.exponentialRampToValueAtTime(to, start + dur);
+
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(vol, start + 0.006);
+  gain.gain.linearRampToValueAtTime(vol, start + 0.003);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-  gain.connect(c.dry);
 
-  const fundamental = c.ctx.createOscillator();
-  fundamental.type = "sine";
-  fundamental.frequency.value = freq;
-  fundamental.connect(gain);
-  fundamental.start(start);
-  fundamental.stop(start + dur + 0.02);
-
-  if (partial > 0) {
-    // Parcial inarmônico leve dá corpo de sino sem soar "chiptune".
-    const bell = c.ctx.createOscillator();
-    bell.type = "sine";
-    bell.frequency.value = freq * 2.76;
-    const bellGain = c.ctx.createGain();
-    bellGain.gain.value = partial;
-    bell.connect(bellGain).connect(gain);
-    bell.start(start);
-    bell.stop(start + dur + 0.02);
-  }
+  osc.connect(gain).connect(r.out);
+  osc.start(start);
+  osc.stop(start + dur + 0.01);
 }
 
-// Sopro de ar filtrado (transições e toque seco).
-function air(
-  c: Chain,
-  { dur, vol, from, to, delay = 0, q = 0.8 }: { dur: number; vol: number; from: number; to: number; delay?: number; q?: number },
+// Transiente curto de ruído marrom filtrado (sensação física de botão/papel).
+function tap(
+  r: AudioRig,
+  { freq, dur, vol, delay = 0 }: { freq: number; dur: number; vol: number; delay?: number },
 ): void {
-  const start = c.ctx.currentTime + delay;
-  const source = c.ctx.createBufferSource();
-  source.buffer = c.noise;
-  const filter = c.ctx.createBiquadFilter();
+  const start = r.ctx.currentTime + delay;
+  const src = r.ctx.createBufferSource();
+  src.buffer = r.noise;
+
+  const filter = r.ctx.createBiquadFilter();
   filter.type = "bandpass";
-  filter.Q.value = q;
-  filter.frequency.setValueAtTime(from, start);
-  filter.frequency.exponentialRampToValueAtTime(to, start + dur);
-  const gain = c.ctx.createGain();
+  filter.frequency.value = freq;
+  filter.Q.value = 1.1;
+
+  const gain = r.ctx.createGain();
   gain.gain.setValueAtTime(0.0001, start);
-  gain.gain.exponentialRampToValueAtTime(vol, start + dur * 0.35);
+  gain.gain.linearRampToValueAtTime(vol, start + 0.002);
   gain.gain.exponentialRampToValueAtTime(0.0001, start + dur);
-  source.connect(filter).connect(gain).connect(c.dry);
-  source.start(start);
-  source.stop(start + dur + 0.02);
+
+  src.connect(filter).connect(gain).connect(r.out);
+  src.start(start);
+  src.stop(start + dur + 0.01);
 }
 
 export function playSound(name: SoundName, force = false): void {
   if (!force && !readEnabled()) {
     return;
   }
-  const c = getChain();
-  if (c === null) {
+  const r = getRig();
+  if (r === null) {
     return;
   }
+
   switch (name) {
     case "click":
-      // Toque seco e macio: corpo grave curto + estalo de ar.
-      note(c, { freq: 170, dur: 0.07, vol: 0.12 });
-      air(c, { dur: 0.04, vol: 0.05, from: 2600, to: 1800, q: 1.2 });
+      // Toque mecânico seco e grave (22 ms).
+      thud(r, { from: 125, to: 52, dur: 0.024, vol: 0.28 });
+      tap(r, { freq: 520, dur: 0.016, vol: 0.22 });
       break;
     case "nav":
-      // Deslize de ar suave, quase imperceptível, com toque grave de fundo.
-      air(c, { dur: 0.22, vol: 0.06, from: 500, to: 2200, q: 0.6 });
-      note(c, { freq: 140, dur: 0.12, vol: 0.07 });
+      // Deslize abafado de baixa frequência (como virar uma camada).
+      thud(r, { from: 95, to: 44, dur: 0.055, vol: 0.22 });
+      tap(r, { freq: 340, dur: 0.075, vol: 0.28 });
       break;
     case "on":
-      note(c, { freq: 392, dur: 0.18, vol: 0.06, partial: 0.12 });
-      note(c, { freq: 587, dur: 0.3, vol: 0.06, delay: 0.07, partial: 0.12 });
+      // Dois toques táteis bem curtos.
+      thud(r, { from: 110, to: 55, dur: 0.025, vol: 0.22 });
+      thud(r, { from: 145, to: 72, dur: 0.03, vol: 0.22, delay: 0.045 });
       break;
     case "off":
-      note(c, { freq: 587, dur: 0.14, vol: 0.05, partial: 0.1 });
-      note(c, { freq: 392, dur: 0.22, vol: 0.05, delay: 0.07, partial: 0.1 });
+      thud(r, { from: 90, to: 42, dur: 0.035, vol: 0.2 });
       break;
     case "success":
-      // Sino discreto em quinta justa, com cauda longa.
-      note(c, { freq: 523.25, dur: 0.7, vol: 0.07, partial: 0.18 });
-      note(c, { freq: 783.99, dur: 0.9, vol: 0.06, delay: 0.1, partial: 0.18 });
+      // Confirmação grave e encorpada (sem arpejo agudo).
+      thud(r, { from: 130, to: 82, dur: 0.06, vol: 0.25 });
+      thud(r, { from: 196, to: 146, dur: 0.14, vol: 0.22, delay: 0.055 });
       break;
     case "error":
-      // Dois toques graves abafados.
-      note(c, { freq: 98, dur: 0.16, vol: 0.18 });
-      note(c, { freq: 82.4, dur: 0.22, vol: 0.18, delay: 0.12 });
+      // Dois baques surdos.
+      thud(r, { from: 82, to: 38, dur: 0.07, vol: 0.32 });
+      thud(r, { from: 72, to: 34, dur: 0.09, vol: 0.32, delay: 0.08 });
       break;
   }
 }
