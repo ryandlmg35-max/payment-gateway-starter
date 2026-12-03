@@ -162,7 +162,7 @@ export class MercadoPagoGateway implements PSPGateway {
       payer: {
         email: input.payerEmail,
         first_name: firstName ?? "Cliente",
-        last_name: lastName === "" ? "Pixora" : lastName,
+        last_name: lastName === "" ? "VEXLI" : lastName,
         identification: {
           type: "CPF",
           number: input.payerCpf,

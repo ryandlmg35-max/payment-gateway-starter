@@ -17,8 +17,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
   head: () => ({
     meta: [
-      { title: "Administração — Pixora" },
-      { name: "description", content: "Painel administrativo da plataforma Pixora." },
+      { title: "Administração — VEXLI" },
+      { name: "description", content: "Painel administrativo da plataforma VEXLI." },
     ],
   }),
 });

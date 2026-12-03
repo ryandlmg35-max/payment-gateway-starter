@@ -132,7 +132,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactElement {
             <Logo size={28} />
           </span>
           <p className="hidden font-mono text-xs uppercase tracking-[0.2em] text-muted-foreground lg:block">
-            Pixora <span className="text-primary">/</span> {current?.label ?? "Painel"}
+            VEXLI <span className="text-primary">/</span> {current?.label ?? "Painel"}
           </p>
         </div>
       </header>

@@ -6,9 +6,9 @@ export const Route = createFileRoute("/_authenticated/saques")({
   component: SaquesPage,
   head: () => ({
     meta: [
-      { title: "Saques — Pixora" },
+      { title: "Saques — VEXLI" },
       { name: "description", content: "Cadastre sua chave Pix e solicite saques." },
-      { property: "og:title", content: "Saques — Pixora" },
+      { property: "og:title", content: "Saques — VEXLI" },
       { property: "og:description", content: "Cadastre sua chave Pix e solicite saques." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

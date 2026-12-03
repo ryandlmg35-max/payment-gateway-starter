@@ -9,9 +9,9 @@ export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
-      { title: "Pixora — Checkout e pagamentos via Pix" },
+      { title: "VEXLI — Checkout e pagamentos via Pix" },
       { name: "description", content: "Crie produtos, gere links de pagamento e receba por Pix com um checkout rápido e seguro." },
-      { property: "og:title", content: "Pixora — Checkout e pagamentos via Pix" },
+      { property: "og:title", content: "VEXLI — Checkout e pagamentos via Pix" },
       { property: "og:description", content: "Crie produtos, gere links de pagamento e receba por Pix com um checkout rápido e seguro." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

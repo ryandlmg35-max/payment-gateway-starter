@@ -16,9 +16,9 @@ export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfiguracoesPage,
   head: () => ({
     meta: [
-      { title: "Configurações — Pixora" },
+      { title: "Configurações — VEXLI" },
       { name: "description", content: "Perfil, verificação e integrações da conta." },
-      { property: "og:title", content: "Configurações — Pixora" },
+      { property: "og:title", content: "Configurações — VEXLI" },
       { property: "og:description", content: "Perfil, verificação e integrações da conta." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -134,7 +134,7 @@ function ConfiguracoesPage(): ReactElement {
             </span>
             <div>
               <h2 className="text-base font-semibold text-foreground">Perfil do vendedor</h2>
-              <p className="text-xs text-muted-foreground">Dados da sua conta Pixora</p>
+              <p className="text-xs text-muted-foreground">Dados da sua conta VEXLI</p>
             </div>
           </div>
 

@@ -6,9 +6,9 @@ export const Route = createFileRoute("/privacidade")({
   component: Privacy,
   head: () => ({
     meta: [
-      { title: "Política de privacidade — Pixora" },
+      { title: "Política de privacidade — VEXLI" },
       { name: "description", content: "Como tratamos seus dados pessoais (LGPD)" },
-      { property: "og:title", content: "Política de privacidade — Pixora" },
+      { property: "og:title", content: "Política de privacidade — VEXLI" },
       { property: "og:description", content: "Como tratamos seus dados pessoais (LGPD)" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

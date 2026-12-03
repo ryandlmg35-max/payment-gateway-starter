@@ -49,9 +49,9 @@ export const Route = createFileRoute("/_authenticated/links")({
   component: LinksPage,
   head: () => ({
     meta: [
-      { title: "Links de pagamento — Pixora" },
+      { title: "Links de pagamento — VEXLI" },
       { name: "description", content: "Crie e gerencie links exclusivos de checkout." },
-      { property: "og:title", content: "Links de pagamento — Pixora" },
+      { property: "og:title", content: "Links de pagamento — VEXLI" },
       { property: "og:description", content: "Crie e gerencie links exclusivos de checkout." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

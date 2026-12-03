@@ -24,9 +24,9 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
   component: Dashboard,
   head: () => ({
     meta: [
-      { title: "Painel — Pixora" },
+      { title: "Painel — VEXLI" },
       { name: "description", content: "Resumo de vendas e saldos" },
-      { property: "og:title", content: "Painel — Pixora" },
+      { property: "og:title", content: "Painel — VEXLI" },
       { property: "og:description", content: "Resumo de vendas e saldos" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

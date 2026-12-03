@@ -14,9 +14,9 @@ export const Route = createFileRoute("/_authenticated/transacoes")({
   component: Transactions,
   head: () => ({
     meta: [
-      { title: "Transações — Pixora" },
+      { title: "Transações — VEXLI" },
       { name: "description", content: "Histórico completo de transações" },
-      { property: "og:title", content: "Transações — Pixora" },
+      { property: "og:title", content: "Transações — VEXLI" },
       { property: "og:description", content: "Histórico completo de transações" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

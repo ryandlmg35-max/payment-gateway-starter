@@ -10,10 +10,10 @@ export const Route = createFileRoute("/auth")({
   component: AuthPage,
   head: () => ({
     meta: [
-      { title: "Entrar — Pixora" },
-      { name: "description", content: "Entre ou crie sua conta Pixora" },
-      { property: "og:title", content: "Entrar — Pixora" },
-      { property: "og:description", content: "Entre ou crie sua conta Pixora" },
+      { title: "Entrar — VEXLI" },
+      { name: "description", content: "Entre ou crie sua conta VEXLI" },
+      { property: "og:title", content: "Entrar — VEXLI" },
+      { property: "og:description", content: "Entre ou crie sua conta VEXLI" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],

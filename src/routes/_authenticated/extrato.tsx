@@ -6,9 +6,9 @@ export const Route = createFileRoute("/_authenticated/extrato")({
   component: ExtratoPage,
   head: () => ({
     meta: [
-      { title: "Extrato — Pixora" },
+      { title: "Extrato — VEXLI" },
       { name: "description", content: "Movimentações de saldo detalhadas." },
-      { property: "og:title", content: "Extrato — Pixora" },
+      { property: "og:title", content: "Extrato — VEXLI" },
       { property: "og:description", content: "Movimentações de saldo detalhadas." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

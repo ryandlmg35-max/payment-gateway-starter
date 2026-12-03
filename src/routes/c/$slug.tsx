@@ -35,7 +35,7 @@ export const Route = createFileRoute("/c/$slug")({
   component: CheckoutPage,
   head: ({ loaderData }) => ({
     meta: [
-      { title: loaderData === null || loaderData === undefined ? "Checkout — Pixora" : `${loaderData.productName} — Pixora` },
+      { title: loaderData === null || loaderData === undefined ? "Checkout — VEXLI" : `${loaderData.productName} — VEXLI` },
       { name: "description", content: "Checkout seguro via Pix." },
     ],
   }),

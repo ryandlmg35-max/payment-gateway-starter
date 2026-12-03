@@ -58,9 +58,9 @@ export const Route = createFileRoute("/_authenticated/produtos")({
   component: ProdutosPage,
   head: () => ({
     meta: [
-      { title: "Produtos — Pixora" },
+      { title: "Produtos — VEXLI" },
       { name: "description", content: "Cadastre e gerencie seus produtos físicos e digitais." },
-      { property: "og:title", content: "Produtos — Pixora" },
+      { property: "og:title", content: "Produtos — VEXLI" },
       { property: "og:description", content: "Cadastre e gerencie seus produtos físicos e digitais." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

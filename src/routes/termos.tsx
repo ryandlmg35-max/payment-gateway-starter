@@ -6,10 +6,10 @@ export const Route = createFileRoute("/termos")({
   component: Terms,
   head: () => ({
     meta: [
-      { title: "Termos de uso — Pixora" },
-      { name: "description", content: "Termos de uso da plataforma Pixora" },
-      { property: "og:title", content: "Termos de uso — Pixora" },
-      { property: "og:description", content: "Termos de uso da plataforma Pixora" },
+      { title: "Termos de uso — VEXLI" },
+      { name: "description", content: "Termos de uso da plataforma VEXLI" },
+      { property: "og:title", content: "Termos de uso — VEXLI" },
+      { property: "og:description", content: "Termos de uso da plataforma VEXLI" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -20,7 +20,7 @@ function Terms(): ReactElement {
   return (
     <LegalPage title="Termos de uso">
       <p>
-        A Pixora oferece ferramentas para vendedores criarem produtos, gerarem links de pagamento e acompanharem vendas.
+        A VEXLI oferece ferramentas para vendedores criarem produtos, gerarem links de pagamento e acompanharem vendas.
         O processamento dos pagamentos é feito por provedores de pagamento parceiros.
       </p>
       <p>O vendedor é responsável pela veracidade das informações, pelos produtos que vende e pelas obrigações fiscais.</p>
