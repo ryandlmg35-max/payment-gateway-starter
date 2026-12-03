@@ -3,7 +3,6 @@ import { ArrowRight, BarChart3, Link2, QrCode, ShieldCheck, Wallet, Zap } from "
 import type { ReactElement } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Hero3D } from "@/components/fx/hero-3d";
-import { SoundToggle } from "@/components/fx/sound-toggle";
 import { TiltCard } from "@/components/fx/tilt-card";
 
 export const Route = createFileRoute("/")({
@@ -44,20 +43,19 @@ function Landing(): ReactElement {
 
       <header className="sticky top-4 z-50 mx-auto mt-4 max-w-5xl px-4">
         <div className="glass flex items-center justify-between rounded-2xl px-4 py-2.5">
-          <Link to="/" data-tick>
+          <Link to="/">
             <Logo size={30} />
           </Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Seções">
-            <a href="#recursos" data-tick className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+            <a href="#recursos" className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
               Recursos
             </a>
-            <a href="#como-funciona" data-tick className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+            <a href="#como-funciona" className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
               Como funciona
             </a>
           </nav>
           <div className="flex items-center gap-2">
-            <SoundToggle />
-            <Link to="/auth" data-tick className="btn-neon rounded-xl px-4 py-2 text-sm font-medium">
+            <Link to="/auth" className="btn-neon rounded-xl px-4 py-2 text-sm font-medium">
               Entrar
             </Link>
           </div>
@@ -76,10 +74,10 @@ function Landing(): ReactElement {
             Cadastre produtos, gere links de pagamento e acompanhe suas vendas em um painel feito para quem nunca usou um gateway.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link to="/auth" data-tick className="btn-neon inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold">
+            <Link to="/auth" className="btn-neon inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold">
               Criar conta grátis <ArrowRight className="size-4" />
             </Link>
-            <a href="#como-funciona" data-tick className="glass rounded-2xl px-6 py-3 text-sm font-medium text-foreground transition-colors hover:bg-white/10">
+            <a href="#como-funciona" className="glass rounded-2xl px-6 py-3 text-sm font-medium text-foreground transition-colors hover:bg-white/10">
               Como funciona
             </a>
           </div>

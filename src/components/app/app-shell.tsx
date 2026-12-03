@@ -16,7 +16,6 @@ import type { LucideIcon } from "lucide-react";
 import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
-import { SoundToggle } from "@/components/fx/sound-toggle";
 import { supabase } from "@/integrations/supabase/client";
 
 interface NavItem {
@@ -79,7 +78,6 @@ export function AppShell({ children }: { children: ReactNode }): ReactElement {
             <Link
               key={item.to}
               to={item.to}
-              data-tick
               data-active={pathname === item.to}
               onClick={() => {
                 setOpen(false);
@@ -137,7 +135,6 @@ export function AppShell({ children }: { children: ReactNode }): ReactElement {
             Pixora <span className="text-primary">/</span> {current?.label ?? "Painel"}
           </p>
         </div>
-        <SoundToggle />
       </header>
 
       {open ? (
