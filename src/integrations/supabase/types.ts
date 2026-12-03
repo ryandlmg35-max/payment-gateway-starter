@@ -14,6 +14,94 @@ export type Database = {
   }
   public: {
     Tables: {
+      payment_links: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          price_cents: number
+          product_id: string
+          sales_count: number
+          slug: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          price_cents: number
+          product_id: string
+          sales_count?: number
+          slug: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          price_cents?: number
+          product_id?: string
+          sales_count?: number
+          slug?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_links_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      products: {
+        Row: {
+          category: string | null
+          created_at: string
+          description: string | null
+          id: string
+          image_url: string | null
+          kind: Database["public"]["Enums"]["product_kind"]
+          name: string
+          price_cents: number
+          status: Database["public"]["Enums"]["product_status"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          kind: Database["public"]["Enums"]["product_kind"]
+          name: string
+          price_cents: number
+          status?: Database["public"]["Enums"]["product_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category?: string | null
+          created_at?: string
+          description?: string | null
+          id?: string
+          image_url?: string | null
+          kind?: Database["public"]["Enums"]["product_kind"]
+          name?: string
+          price_cents?: number
+          status?: Database["public"]["Enums"]["product_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           avatar_url: string | null
@@ -116,6 +204,8 @@ export type Database = {
     }
     Enums: {
       app_role: "admin" | "user"
+      product_kind: "physical" | "digital"
+      product_status: "active" | "inactive"
       transaction_status:
         | "pending"
         | "paid"
@@ -250,6 +340,8 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      product_kind: ["physical", "digital"],
+      product_status: ["active", "inactive"],
       transaction_status: ["pending", "paid", "failed", "refunded", "canceled"],
     },
   },
