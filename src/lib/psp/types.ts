@@ -16,7 +16,7 @@ export interface CreatePixChargeInput {
   payerEmail: string;
   payerCpf: string;
   idempotencyKey: string;
-  notificationUrl?: string;
+  notificationUrl?: string | undefined;
 }
 
 export interface PixChargeResult {
