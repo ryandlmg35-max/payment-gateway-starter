@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 
 const webhookPayloadSchema = z.object({
+  id: z.union([z.string(), z.number()]).optional(),
   type: z.string().optional(),
   action: z.string().optional(),
   data: z
@@ -19,11 +20,15 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
   server: {
     handlers: {
       POST: async ({ request }): Promise<Response> => {
-        const [{ getDefaultPSP, getMercadoPagoWebhookSecret, verifyMercadoPagoSignature }, { supabaseAdmin }] =
-          await Promise.all([
-            import("@/lib/psp/mercadopago.server"),
-            import("@/integrations/supabase/client.server"),
-          ]);
+        const [
+          { getDefaultPSP, getMercadoPagoWebhookSecret, verifyMercadoPagoSignature },
+          { supabaseAdmin },
+          { calculatePixFeeCents, getPlatformFeesServer, recordSaleInLedger },
+        ] = await Promise.all([
+          import("@/lib/psp/mercadopago.server"),
+          import("@/integrations/supabase/client.server"),
+          import("@/lib/ledger.server"),
+        ]);
 
         const secret = getMercadoPagoWebhookSecret();
         if (secret === null) {
@@ -53,10 +58,11 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
         const dataId =
           url.searchParams.get("data.id") ??
           (parsedBody.data?.id === undefined ? null : String(parsedBody.data.id));
+        const xRequestId = request.headers.get("x-request-id");
 
         const valid = await verifyMercadoPagoSignature({
           xSignature: request.headers.get("x-signature"),
-          xRequestId: request.headers.get("x-request-id"),
+          xRequestId,
           dataId,
           secret,
         });
@@ -64,6 +70,24 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
         if (!valid || dataId === null) {
           return new Response(JSON.stringify({ error: "invalid_signature" }), {
             status: 401,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        // Anti-replay persistido no banco (UNIQUE (psp, event_id))
+        const eventId = xRequestId ?? `${parsedBody.action ?? "event"}:${dataId}`;
+        const { error: replayErr } = await supabaseAdmin.from("webhook_events").insert({
+          psp: "mercadopago",
+          event_id: eventId,
+          payload: {
+            action: parsedBody.action ?? null,
+            type: parsedBody.type ?? null,
+            data_id: dataId,
+          },
+        });
+        if (replayErr !== null && replayErr.code === "23505") {
+          return new Response(JSON.stringify({ duplicate: true }), {
+            status: 200,
             headers: { "content-type": "application/json" },
           });
         }
@@ -80,7 +104,7 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
 
         const { data: tx } = await supabaseAdmin
           .from("transactions")
-          .select("id, status, metadata")
+          .select("id, user_id, amount_cents, status, metadata")
           .eq("external_id", info.pspPaymentId)
           .maybeSingle();
 
@@ -91,7 +115,6 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
           });
         }
 
-        // Idempotência: só transiciona e incrementa sales_count uma única vez.
         if (tx.status !== info.status) {
           const { error: updateErr } = await supabaseAdmin
             .from("transactions")
@@ -100,6 +123,17 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
             .eq("status", tx.status);
 
           if (updateErr === null && tx.status === "pending" && info.status === "paid") {
+            const fees = await getPlatformFeesServer();
+            const feeCents = calculatePixFeeCents(tx.amount_cents, fees);
+
+            // Lançamento imutável no ledger (idempotente por sale:<tx.id>)
+            await recordSaleInLedger({
+              sellerId: tx.user_id,
+              paymentId: tx.id,
+              grossCents: tx.amount_cents,
+              feeCents,
+            });
+
             const meta = metadataSchema.safeParse(tx.metadata);
             const linkId = meta.success ? meta.data.payment_link_id : undefined;
             if (linkId !== undefined) {
@@ -117,6 +151,12 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
             }
           }
         }
+
+        await supabaseAdmin
+          .from("webhook_events")
+          .update({ processed_at: new Date().toISOString() })
+          .eq("psp", "mercadopago")
+          .eq("event_id", eventId);
 
         return new Response(JSON.stringify({ ok: true }), {
           status: 200,

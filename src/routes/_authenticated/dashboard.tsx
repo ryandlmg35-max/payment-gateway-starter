@@ -17,6 +17,7 @@ import { TiltCard } from "@/components/fx/tilt-card";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBRL, formatDateTime, formatDay } from "@/lib/format";
+import { useMyBalances } from "@/lib/use-ledger";
 import { STATUS_LABEL, useTransactions } from "@/lib/use-transactions";
 import type { Transaction } from "@/lib/use-transactions";
 
@@ -82,6 +83,7 @@ function buildSeries(rows: Array<Transaction>): Array<{ day: string; total: numb
 
 function Dashboard(): ReactElement {
   const { data, isLoading, error } = useTransactions();
+  const { data: balances, isLoading: loadingBalances } = useMyBalances();
   const rows = useMemo(() => data ?? [], [data]);
 
   const stats = useMemo(() => {
@@ -110,7 +112,7 @@ function Dashboard(): ReactElement {
     <div>
       <PageHeader title="Dashboard" description="Visão geral das suas vendas." />
 
-      {isLoading ? (
+      {isLoading || loadingBalances ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }, (_, i) => (
             <Skeleton key={i} className="h-28 rounded-2xl" />
@@ -120,11 +122,16 @@ function Dashboard(): ReactElement {
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           <Metric
             label="Saldo disponível"
-            value="—"
-            hint="Calculado pelo ledger do backend (próxima etapa)"
+            value={formatBRL(balances?.availableCents ?? 0)}
+            hint="Derivado do ledger imutável (pronto para saque)"
             icon={<Wallet className="size-4" />}
           />
-          <Metric label="Saldo pendente" value={formatBRL(stats.pending)} hint="Cobranças aguardando pagamento" icon={<Clock className="size-4" />} />
+          <Metric
+            label="Saldo pendente"
+            value={formatBRL(balances?.pendingCents ?? 0)}
+            hint="Aguardando prazo de liberação"
+            icon={<Clock className="size-4" />}
+          />
           <Metric label="Total vendido" value={formatBRL(stats.sold)} icon={<TrendingUp className="size-4" />} />
           <Metric label="Vendas" value={String(stats.sales)} icon={<ShoppingBag className="size-4" />} />
           <Metric

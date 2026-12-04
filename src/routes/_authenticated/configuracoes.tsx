@@ -197,6 +197,17 @@ function ConfiguracoesPage(): ReactElement {
           ) : (
             <div className="space-y-3">
               <div className="flex items-center justify-between rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-sm">
+                <span className="text-muted-foreground">Status da conta</span>
+                <Badge variant="outline" className="border-primary/40 bg-accent/40 text-accent-foreground">
+                  {metaQuery.data?.sellerStatus === "approved"
+                    ? "Aprovado"
+                    : metaQuery.data?.sellerStatus === "suspended"
+                      ? "Suspenso"
+                      : "Pendente"}
+                </Badge>
+              </div>
+
+              <div className="flex items-center justify-between rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-sm">
                 <span className="text-muted-foreground">MP_ACCESS_TOKEN</span>
                 <Badge
                   variant="outline"
