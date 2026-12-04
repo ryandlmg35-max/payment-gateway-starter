@@ -14,6 +14,133 @@ export type Database = {
   }
   public: {
     Tables: {
+      audit_logs: {
+        Row: {
+          action: string
+          actor_id: string | null
+          created_at: string
+          id: string
+          ip: string | null
+          meta: NonNullable<Json>
+          target_id: string | null
+          target_type: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          meta?: NonNullable<Json>
+          target_id?: string | null
+          target_type?: string | null
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          created_at?: string
+          id?: string
+          ip?: string | null
+          meta?: NonNullable<Json>
+          target_id?: string | null
+          target_type?: string | null
+        }
+        Relationships: []
+      }
+      ledger_accounts: {
+        Row: {
+          created_at: string
+          currency: string
+          id: string
+          kind: Database["public"]["Enums"]["ledger_account_kind"]
+          owner_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          currency?: string
+          id?: string
+          kind: Database["public"]["Enums"]["ledger_account_kind"]
+          owner_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          currency?: string
+          id?: string
+          kind?: Database["public"]["Enums"]["ledger_account_kind"]
+          owner_id?: string | null
+        }
+        Relationships: []
+      }
+      ledger_entries: {
+        Row: {
+          account_id: string
+          amount_cents: number
+          created_at: string
+          id: number
+          transaction_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          account_id: string
+          amount_cents: number
+          created_at?: string
+          id?: never
+          transaction_id: string
+        }
+        Update: {
+          account_id?: string
+          amount_cents?: number
+          created_at?: string
+          id?: never
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ledger_entries_account_id_fkey"
+            columns: ["account_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_accounts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ledger_entries_transaction_id_fkey"
+            columns: ["transaction_id"]
+            isOneToOne: false
+            referencedRelation: "ledger_transactions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ledger_transactions: {
+        Row: {
+          created_at: string
+          id: string
+          idempotency_key: string
+          kind: string
+          payload_hash: string
+          reference: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          idempotency_key: string
+          kind: string
+          payload_hash: string
+          reference?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          idempotency_key?: string
+          kind?: string
+          payload_hash?: string
+          reference?: string | null
+        }
+        Relationships: []
+      }
       payment_links: {
         Row: {
           active: boolean
@@ -58,6 +185,53 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      payout_keys: {
+        Row: {
+          created_at: string
+          id: string
+          key_type: Database["public"]["Enums"]["pix_key_type"]
+          key_value: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          key_type: Database["public"]["Enums"]["pix_key_type"]
+          key_value: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          key_type?: Database["public"]["Enums"]["pix_key_type"]
+          key_value?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      platform_settings: {
+        Row: {
+          key: string
+          updated_at: string
+          updated_by: string | null
+          value: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          key: string
+          updated_at?: string
+          updated_by?: string | null
+          value: NonNullable<Json>
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          updated_by?: string | null
+          value?: NonNullable<Json>
+        }
+        Relationships: []
       }
       products: {
         Row: {
@@ -108,6 +282,8 @@ export type Database = {
           created_at: string
           display_name: string | null
           id: string
+          kyc_status: string
+          seller_status: Database["public"]["Enums"]["seller_status"]
           updated_at: string
         }
         ComputedFields: never
@@ -116,6 +292,8 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id: string
+          kyc_status?: string
+          seller_status?: Database["public"]["Enums"]["seller_status"]
           updated_at?: string
         }
         Update: {
@@ -123,7 +301,40 @@ export type Database = {
           created_at?: string
           display_name?: string | null
           id?: string
+          kyc_status?: string
+          seller_status?: Database["public"]["Enums"]["seller_status"]
           updated_at?: string
+        }
+        Relationships: []
+      }
+      suspicious_events: {
+        Row: {
+          created_at: string
+          id: string
+          kind: string
+          meta: NonNullable<Json>
+          resolved_at: string | null
+          severity: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          kind: string
+          meta?: NonNullable<Json>
+          resolved_at?: string | null
+          severity?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          kind?: string
+          meta?: NonNullable<Json>
+          resolved_at?: string | null
+          severity?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -189,11 +400,91 @@ export type Database = {
         }
         Relationships: []
       }
+      webhook_events: {
+        Row: {
+          event_id: string
+          id: string
+          payload: Json | null
+          processed_at: string | null
+          psp: string
+          received_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          id?: string
+          payload?: Json | null
+          processed_at?: string | null
+          psp: string
+          received_at?: string
+        }
+        Update: {
+          event_id?: string
+          id?: string
+          payload?: Json | null
+          processed_at?: string | null
+          psp?: string
+          received_at?: string
+        }
+        Relationships: []
+      }
+      withdrawals: {
+        Row: {
+          amount_cents: number
+          created_at: string
+          expected_at: string | null
+          fee_cents: number
+          id: string
+          payout_key_id: string
+          psp_payout_id: string | null
+          rejected_reason: string | null
+          status: Database["public"]["Enums"]["withdrawal_status"]
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount_cents: number
+          created_at?: string
+          expected_at?: string | null
+          fee_cents?: number
+          id?: string
+          payout_key_id: string
+          psp_payout_id?: string | null
+          rejected_reason?: string | null
+          status?: Database["public"]["Enums"]["withdrawal_status"]
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          amount_cents?: number
+          created_at?: string
+          expected_at?: string | null
+          fee_cents?: number
+          id?: string
+          payout_key_id?: string
+          psp_payout_id?: string | null
+          rejected_reason?: string | null
+          status?: Database["public"]["Enums"]["withdrawal_status"]
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "withdrawals_payout_key_id_fkey"
+            columns: ["payout_key_id"]
+            isOneToOne: false
+            referencedRelation: "payout_keys"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      get_my_balances: { Args: Record<PropertyKey, never>; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -201,17 +492,37 @@ export type Database = {
         }
         Returns: boolean
       }
+      post_ledger_transaction: {
+        Args: {
+          p_key: string
+          p_kind: string
+          p_legs: Json
+          p_payload_hash: string
+          p_reference: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       app_role: "admin" | "user"
+      ledger_account_kind:
+        | "seller_pending"
+        | "seller_available"
+        | "platform_revenue"
+        | "psp_receivable"
+        | "withdrawal_hold"
+        | "psp_payout"
+      pix_key_type: "cpf" | "cnpj" | "email" | "phone" | "random"
       product_kind: "physical" | "digital"
       product_status: "active" | "inactive"
+      seller_status: "pending" | "approved" | "suspended"
       transaction_status:
         | "pending"
         | "paid"
         | "failed"
         | "refunded"
         | "canceled"
+      withdrawal_status: "requested" | "processing" | "paid" | "rejected"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -340,9 +651,20 @@ export const Constants = {
   public: {
     Enums: {
       app_role: ["admin", "user"],
+      ledger_account_kind: [
+        "seller_pending",
+        "seller_available",
+        "platform_revenue",
+        "psp_receivable",
+        "withdrawal_hold",
+        "psp_payout",
+      ],
+      pix_key_type: ["cpf", "cnpj", "email", "phone", "random"],
       product_kind: ["physical", "digital"],
       product_status: ["active", "inactive"],
+      seller_status: ["pending", "approved", "suspended"],
       transaction_status: ["pending", "paid", "failed", "refunded", "canceled"],
+      withdrawal_status: ["requested", "processing", "paid", "rejected"],
     },
   },
 } as const

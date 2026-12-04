@@ -57,3 +57,5 @@ them unused.
 - Auth: Google only via Lovable Cloud broker; protected pages live under src/routes/_authenticated (ssr:false gate). Why: session is in localStorage.
 - No profiles/roles: user chose login only; profiles/user_roles tables are deprecated and unused.
 - transactions: amounts as integer cents; clients may only insert pending rows, status changes happen server-side. Why: payment state must not be client-controlled.
+- Ledger: balances are derived from immutable ledger_entries; write only via post_ledger_transaction (service_role). Why: double-entry audit trail, no mutable balance column.
+- Withdrawals/settings/audit: client reads only; all writes via server functions with service role. Why: money state must not be client-controlled.
