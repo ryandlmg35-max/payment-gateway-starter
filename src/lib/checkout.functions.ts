@@ -128,7 +128,7 @@ export const createPixCheckoutCharge = createServerFn({ method: "POST" })
         payerEmail: data.buyerEmail.trim().toLowerCase(),
         payerCpf: cpf,
         idempotencyKey: data.idempotencyKey,
-        notificationUrl,
+        ...(notificationUrl !== undefined ? { notificationUrl } : {}),
       });
 
       const { error: insertError } = await supabaseAdmin.from("transactions").insert({
