@@ -511,3 +511,22 @@
     transition: none;
   }
 }
+
+/* Reflexo metálico nas placas de premiação VEXLI */
+.plaque-shine::before {
+  content: "";
+  position: absolute;
+  inset: -40% -80%;
+  background: linear-gradient(115deg, transparent 42%, oklch(1 0 0 / 16%) 50%, transparent 58%);
+  transform: translateX(-35%);
+  transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+.tilt-card:hover .plaque-shine::before {
+  transform: translateX(35%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .plaque-shine::before {
+    transition: none;
+  }
+}

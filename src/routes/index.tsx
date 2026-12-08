@@ -1,18 +1,21 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, BarChart3, Link2, QrCode, ShieldCheck, Wallet, Zap } from "lucide-react";
+import { ArrowRight, Award, BarChart3, Crown, Link2, QrCode, ShieldCheck, Trophy, Wallet, Zap } from "lucide-react";
 import type { ReactElement } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Hero3D } from "@/components/fx/hero-3d";
 import { TiltCard } from "@/components/fx/tilt-card";
+import { AwardPlaqueCard } from "@/components/gamification/award-plaque";
+import { SellerRanking } from "@/components/gamification/seller-ranking";
+import { AWARD_TIERS } from "@/lib/awards";
 
 export const Route = createFileRoute("/")({
   component: Landing,
   head: () => ({
     meta: [
       { title: "VEXLI — Checkout e pagamentos via Pix" },
-      { name: "description", content: "Crie produtos, gere links de pagamento e receba por Pix com um checkout rápido e seguro." },
+      { name: "description", content: "Crie produtos, gere links de pagamento, conquiste placas VEXLI e receba por Pix com um checkout rápido e seguro." },
       { property: "og:title", content: "VEXLI — Checkout e pagamentos via Pix" },
-      { property: "og:description", content: "Crie produtos, gere links de pagamento e receba por Pix com um checkout rápido e seguro." },
+      { property: "og:description", content: "Crie produtos, gere links de pagamento, conquiste placas VEXLI e receba por Pix com um checkout rápido e seguro." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -32,7 +35,7 @@ const STEPS = [
   ["Crie sua conta", "Entre com o Google em segundos."],
   ["Cadastre produtos", "Nome, preço, imagem e tipo."],
   ["Compartilhe o link", "Seu cliente paga em poucos toques."],
-  ["Acompanhe e saque", "Veja o saldo e solicite saques via Pix."],
+  ["Escale e conquiste", "Saque via Pix e desbloqueie placas VEXLI."],
 ] as const;
 
 function Landing(): ReactElement {
@@ -49,6 +52,12 @@ function Landing(): ReactElement {
           <nav className="hidden items-center gap-1 md:flex" aria-label="Seções">
             <a href="#recursos" className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
               Recursos
+            </a>
+            <a href="#placas" className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+              Placas
+            </a>
+            <a href="#ranking" className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
+              Ranking
             </a>
             <a href="#como-funciona" className="rounded-lg px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-white/5 hover:text-foreground">
               Como funciona
@@ -71,14 +80,14 @@ function Landing(): ReactElement {
             Receba por Pix com um checkout <span className="neon-text">que converte</span>
           </h1>
           <p className="mt-5 max-w-lg text-base text-muted-foreground sm:text-lg">
-            Cadastre produtos, gere links de pagamento e acompanhe suas vendas em um painel feito para quem nunca usou um gateway.
+            Cadastre produtos, gere links de pagamento, suba no ranking e desbloqueie placas exclusivas com benefícios reais conforme você fatura.
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link to="/auth" className="btn-neon inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-semibold">
               Criar conta grátis <ArrowRight className="size-4" />
             </Link>
-            <a href="#como-funciona" className="glass rounded-2xl px-6 py-3 text-sm font-medium text-foreground transition-colors hover:bg-white/10">
-              Como funciona
+            <a href="#placas" className="glass inline-flex items-center gap-2 rounded-2xl px-6 py-3 text-sm font-medium text-foreground transition-colors hover:bg-white/10">
+              <Award className="size-4 text-accent-foreground" /> Ver placas VEXLI
             </a>
           </div>
         </div>
@@ -105,6 +114,44 @@ function Landing(): ReactElement {
         </div>
       </section>
 
+      {/* Vitrine 3D de Placas e Benefícios */}
+      <section id="placas" className="relative z-10 mx-auto max-w-6xl scroll-mt-24 px-5 pb-28">
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-accent-foreground">
+            <Trophy className="size-3.5 text-primary" /> Programa de Premiação
+          </span>
+          <h2 className="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            Bata metas, ganhe <span className="neon-text">placas e benefícios</span>
+          </h2>
+          <p className="mt-3 text-sm text-muted-foreground sm:text-base">
+            Cada nível desbloqueia uma placa física exclusiva, taxas menores, saque prioritário e acesso à comunidade dos top sellers.
+          </p>
+        </div>
+
+        <div className="mt-12 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          {AWARD_TIERS.map((tier) => (
+            <AwardPlaqueCard key={tier.id} tier={tier} />
+          ))}
+        </div>
+      </section>
+
+      {/* Ranking de Vendedores */}
+      <section id="ranking" className="relative z-10 mx-auto max-w-6xl scroll-mt-24 px-5 pb-28">
+        <div className="mx-auto mb-12 max-w-2xl text-center">
+          <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-accent-foreground">
+            <Crown className="size-3.5 text-amber-400" /> Hall da Fama VEXLI
+          </span>
+          <h2 className="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            Top Vendedores da <span className="neon-text">Comunidade</span>
+          </h2>
+          <p className="mt-3 text-sm text-muted-foreground sm:text-base">
+            Veja quem está dominando o topo do ranking e colecionando placas na plataforma.
+          </p>
+        </div>
+
+        <SellerRanking compact />
+      </section>
+
       <section id="como-funciona" className="relative z-10 mx-auto max-w-6xl scroll-mt-24 px-5 pb-24">
         <h2 className="text-center text-3xl font-semibold tracking-tight text-foreground">Como funciona</h2>
         <ol className="mt-10 grid gap-4 md:grid-cols-4">
@@ -120,6 +167,25 @@ function Landing(): ReactElement {
             </li>
           ))}
         </ol>
+      </section>
+
+      {/* CTA Final */}
+      <section className="relative z-10 mx-auto max-w-5xl px-5 pb-24">
+        <div className="glass glass-lit neon-glow relative overflow-hidden rounded-3xl px-6 py-12 text-center sm:px-12">
+          <div className="pointer-events-none absolute -right-20 -top-20 size-64 rounded-full bg-primary/25 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-20 -left-20 size-64 rounded-full bg-fuchsia-600/20 blur-3xl" />
+          <h2 className="relative text-2xl font-semibold tracking-tight text-foreground sm:text-4xl">
+            Sua primeira placa começa na <span className="neon-text">primeira venda</span>
+          </h2>
+          <p className="relative mx-auto mt-3 max-w-xl text-sm text-muted-foreground sm:text-base">
+            Crie sua conta em segundos, cadastre seu produto e comece a faturar com o checkout Pix mais rápido do mercado.
+          </p>
+          <div className="relative mt-7 flex justify-center">
+            <Link to="/auth" className="btn-neon inline-flex items-center gap-2 rounded-2xl px-7 py-3.5 text-sm font-semibold">
+              Começar agora na VEXLI <ArrowRight className="size-4" />
+            </Link>
+          </div>
+        </div>
       </section>
 
       <footer className="relative z-10 border-t border-border">

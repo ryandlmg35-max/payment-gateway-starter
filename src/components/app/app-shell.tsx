@@ -11,6 +11,7 @@ import {
   ReceiptText,
   Settings,
   Shield,
+  Trophy,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -28,6 +29,7 @@ interface NavItem {
     | "/transacoes"
     | "/saques"
     | "/extrato"
+    | "/conquistas"
     | "/configuracoes"
     | "/admin";
   label: string;
@@ -42,6 +44,7 @@ const NAV: ReadonlyArray<NavItem> = [
   { to: "/transacoes", label: "Transações", short: "Vendas", icon: ArrowLeftRight },
   { to: "/saques", label: "Saques", short: "Saques", icon: Banknote },
   { to: "/extrato", label: "Extrato", short: "Extrato", icon: ReceiptText },
+  { to: "/conquistas", label: "Placas & Ranking", short: "Placas", icon: Trophy },
   { to: "/configuracoes", label: "Configurações", short: "Ajustes", icon: Settings },
 ];
 const DOCK = NAV.slice(0, 4);

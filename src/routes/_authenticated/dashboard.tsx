@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   Area,
   AreaChart,
@@ -8,7 +8,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { ArrowLeftRight, Clock, Percent, ShoppingBag, TrendingUp, Wallet } from "lucide-react";
+import { ArrowLeftRight, ArrowRight, Clock, Percent, ShoppingBag, TrendingUp, Trophy, Wallet } from "lucide-react";
 import { useMemo } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { EmptyState } from "@/components/app/empty-state";
@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { TiltCard } from "@/components/fx/tilt-card";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { computeAwardProgress } from "@/lib/awards";
 import { formatBRL, formatDateTime, formatDay } from "@/lib/format";
 import { useMyBalances } from "@/lib/use-ledger";
 import { STATUS_LABEL, useTransactions } from "@/lib/use-transactions";
@@ -97,6 +98,7 @@ function Dashboard(): ReactElement {
     };
   }, [rows]);
   const series = useMemo(() => buildSeries(rows), [rows]);
+  const awardProgress = useMemo(() => computeAwardProgress(stats.sold), [stats.sold]);
 
   if (error !== null) {
     return (
@@ -142,6 +144,49 @@ function Dashboard(): ReactElement {
           />
         </div>
       )}
+
+      <section className="glass glass-lit mt-6 rounded-3xl p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-3.5">
+            <span className="btn-neon grid size-11 shrink-0 place-items-center rounded-2xl">
+              <Trophy className="size-5" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">
+                {awardProgress.next === null
+                  ? "Todas as placas VEXLI conquistadas!"
+                  : `Próxima placa: ${awardProgress.next.shortLabel} · ${awardProgress.next.name}`}
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {awardProgress.next === null
+                  ? "Você faz parte do topo do Hall da Fama VEXLI."
+                  : `Faltam ${formatBRL(awardProgress.remainingCents)} em vendas pagas para desbloquear.`}
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/conquistas"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-primary/40 bg-accent/50 px-3.5 py-2 text-xs font-medium text-accent-foreground transition-colors hover:bg-accent"
+          >
+            Ver placas e ranking <ArrowRight className="size-3.5" />
+          </Link>
+        </div>
+        {awardProgress.next === null ? null : (
+          <div className="mt-4">
+            <div className="mb-1.5 flex justify-between font-mono text-[11px] text-muted-foreground">
+              <span>{formatBRL(stats.sold)}</span>
+              <span className="text-accent-foreground">{awardProgress.progressPct.toFixed(1)}%</span>
+              <span>{formatBRL(awardProgress.next.targetCents)}</span>
+            </div>
+            <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+              <div
+                className={`h-full rounded-full bg-gradient-to-r ${awardProgress.next.accentClass} transition-all duration-700`}
+                style={{ width: `${Math.max(awardProgress.progressPct, stats.sold > 0 ? 2 : 0)}%` }}
+              />
+            </div>
+          </div>
+        )}
+      </section>
 
       <section className="glass glass-lit mt-6 rounded-3xl p-6">
         <h2 className="text-base font-semibold text-foreground">Faturamento — últimos 14 dias</h2>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { computeAwardProgress } from "@/lib/awards";
 import { formatCPF, formatPhoneBR, isValidCPF } from "@/lib/cpf";
 import { buildCsv } from "@/lib/csv";
 import { verifyMercadoPagoSignature } from "@/lib/psp/mercadopago.server";
@@ -80,5 +81,25 @@ describe("CSV export builder", () => {
     const csv = buildCsv(["Nome", "Valor"], [['Produto "A", Pro', "=CMD|'/C calc'!A0"]]);
     expect(csv).toContain('"Produto ""A"", Pro"');
     expect(csv).toContain("'=CMD|'/C calc'!A0");
+  });
+});
+
+describe("VEXLI award plaques progress", () => {
+  it("computes unlocked plaques and remaining amount accurately", () => {
+    const start = computeAwardProgress(0);
+    expect(start.unlocked).toHaveLength(0);
+    expect(start.next?.id).toBe("10k");
+    expect(start.remainingCents).toBe(1_000_000);
+
+    const mid = computeAwardProgress(3_000_000);
+    expect(mid.unlocked.map((t) => t.id)).toEqual(["10k"]);
+    expect(mid.current?.id).toBe("10k");
+    expect(mid.next?.id).toBe("50k");
+    expect(mid.progressPct).toBe(50);
+
+    const max = computeAwardProgress(150_000_000);
+    expect(max.unlocked).toHaveLength(5);
+    expect(max.next).toBeNull();
+    expect(max.progressPct).toBe(100);
   });
 });
