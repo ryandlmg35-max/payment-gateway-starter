@@ -238,3 +238,64 @@ export async function rejectWithdrawalInLedger({
     ],
   });
 }
+
+export async function releasePendingInLedger({
+  sellerId,
+  paymentId,
+  amountCents,
+}: {
+  sellerId: string;
+  paymentId: string;
+  amountCents: number;
+}): Promise<string> {
+  const [pendingId, availableId] = await Promise.all([
+    getOrCreateLedgerAccount("seller_pending", sellerId),
+    getOrCreateLedgerAccount("seller_available", sellerId),
+  ]);
+
+  return postLedgerTransaction({
+    idempotencyKey: `release:${paymentId}`,
+    kind: "release",
+    reference: paymentId,
+    legs: [
+      { account_id: pendingId, amount_cents: -amountCents },
+      { account_id: availableId, amount_cents: amountCents },
+    ],
+  });
+}
+
+export async function refundSaleInLedger({
+  sellerId,
+  paymentId,
+  grossCents,
+  feeCents,
+  fromAvailable,
+}: {
+  sellerId: string;
+  paymentId: string;
+  grossCents: number;
+  feeCents: number;
+  fromAvailable: boolean;
+}): Promise<string> {
+  const [receivableId, sourceId, revenueId] = await Promise.all([
+    getOrCreateLedgerAccount("psp_receivable", null),
+    getOrCreateLedgerAccount(fromAvailable ? "seller_available" : "seller_pending", sellerId),
+    getOrCreateLedgerAccount("platform_revenue", null),
+  ]);
+
+  const netCents = grossCents - feeCents;
+  const legs: Array<LedgerLeg> = [
+    { account_id: receivableId, amount_cents: grossCents },
+    { account_id: sourceId, amount_cents: -netCents },
+  ];
+  if (feeCents > 0) {
+    legs.push({ account_id: revenueId, amount_cents: -feeCents });
+  }
+
+  return postLedgerTransaction({
+    idempotencyKey: `refund:${paymentId}`,
+    kind: "refund",
+    reference: paymentId,
+    legs,
+  });
+}

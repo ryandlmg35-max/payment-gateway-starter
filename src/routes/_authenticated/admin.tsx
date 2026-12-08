@@ -4,7 +4,9 @@ import {
   AlertTriangle,
   ArrowLeftRight,
   Banknote,
+  BarChart3,
   Clock,
+  Download,
   FileText,
   Link2,
   Package,
@@ -13,9 +15,10 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { ReactElement, SyntheticEvent } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/app/status-badge";
@@ -27,13 +30,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   adminProcessWithdrawal,
+  adminReleaseTransaction,
+  adminSetKycStatus,
   adminSetSellerStatus,
   adminUpdateFees,
   getAdminOverview,
 } from "@/lib/admin.functions";
 import type { AdminFees } from "@/lib/admin.functions";
+import { downloadCsv } from "@/lib/csv";
 import { formatBRL, formatDateTime } from "@/lib/format";
 import { PRODUCT_KIND_LABEL, PRODUCT_STATUS_LABEL } from "@/lib/use-products";
+import { STATUS_LABEL } from "@/lib/use-transactions";
 import { WITHDRAWAL_STATUS_LABEL } from "@/lib/use-withdrawals";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -52,6 +59,12 @@ const SELLER_STATUS_LABEL = {
   suspended: "Suspenso",
 } as const;
 
+const adminTxMetaSchema = z.object({
+  fee_cents: z.number().int().optional(),
+  net_cents: z.number().int().optional(),
+  released_at: z.string().optional(),
+});
+
 function AdminPage(): ReactElement {
   const queryClient = useQueryClient();
   const { data, isLoading, error } = useQuery({
@@ -61,12 +74,36 @@ function AdminPage(): ReactElement {
 
   const [feesForm, setFeesForm] = useState<AdminFees | null>(null);
   const [savingFees, setSavingFees] = useState(false);
+  const [reportDays, setReportDays] = useState<"all" | "7" | "30" | "90">("30");
 
   useEffect(() => {
     if (data !== undefined && data.authorized) {
       setFeesForm(data.fees);
     }
   }, [data]);
+
+  const report = useMemo(() => {
+    if (data === undefined || !data.authorized) {
+      return { rows: [], grossCents: 0, feeCents: 0, netCents: 0, approvalRate: 0 };
+    }
+    const since = reportDays === "all" ? null : Date.now() - Number(reportDays) * 86_400_000;
+    const rows = data.recentTransactions.filter(
+      (tx) => since === null || new Date(tx.created_at).getTime() >= since,
+    );
+    let grossCents = 0;
+    let feeCents = 0;
+    let paidCount = 0;
+    for (const tx of rows) {
+      if (tx.status === "paid") {
+        paidCount += 1;
+        grossCents += tx.amount_cents;
+        const parsed = adminTxMetaSchema.safeParse(tx.metadata);
+        feeCents += parsed.success ? (parsed.data.fee_cents ?? 0) : 0;
+      }
+    }
+    const approvalRate = rows.length === 0 ? 0 : (paidCount / rows.length) * 100;
+    return { rows, grossCents, feeCents, netCents: grossCents - feeCents, approvalRate };
+  }, [data, reportDays]);
 
   async function refresh(): Promise<void> {
     await queryClient.invalidateQueries({ queryKey: ["admin-overview"] });
@@ -80,6 +117,46 @@ function AdminPage(): ReactElement {
     }
     toast.success(status === "approved" ? "Vendedor aprovado" : "Vendedor suspenso");
     await refresh();
+  }
+
+  async function handleVerifyKyc(sellerId: string): Promise<void> {
+    const res = await adminSetKycStatus({ data: { sellerId, kycStatus: "verified" } });
+    if (!res.ok) {
+      toast.error(res.message ?? "Erro ao verificar KYC.");
+      return;
+    }
+    toast.success("KYC marcado como verificado");
+    await refresh();
+  }
+
+  async function handleRelease(transactionId: string): Promise<void> {
+    const res = await adminReleaseTransaction({ data: { transactionId } });
+    if (!res.ok) {
+      toast.error(res.message ?? "Erro ao liberar saldo.");
+      return;
+    }
+    toast.success("Saldo liberado para saque (pendente → disponível)");
+    await refresh();
+  }
+
+  function handleExportReport(): void {
+    downloadCsv(
+      `vexli-relatorio-admin-${reportDays}d.csv`,
+      ["ID", "Data", "Vendedor", "Descrição", "Bruto (R$)", "Taxa (R$)", "Status"],
+      report.rows.map((tx) => {
+        const parsed = adminTxMetaSchema.safeParse(tx.metadata);
+        const fee = parsed.success ? (parsed.data.fee_cents ?? 0) : 0;
+        return [
+          tx.id,
+          formatDateTime(tx.created_at),
+          tx.user_id,
+          tx.description ?? "Cobrança",
+          (tx.amount_cents / 100).toFixed(2),
+          (fee / 100).toFixed(2),
+          STATUS_LABEL[tx.status],
+        ];
+      }),
+    );
   }
 
   async function handleWithdrawal(withdrawalId: string, status: "processing" | "paid" | "rejected"): Promise<void> {
@@ -219,6 +296,9 @@ function AdminPage(): ReactElement {
           <TabsTrigger value="fees" className="gap-1.5">
             <Percent className="size-3.5" /> Taxas
           </TabsTrigger>
+          <TabsTrigger value="reports" className="gap-1.5">
+            <BarChart3 className="size-3.5" /> Relatórios
+          </TabsTrigger>
           <TabsTrigger value="suspicious" className="gap-1.5">
             <AlertTriangle className="size-3.5" /> Suspeitos
           </TabsTrigger>
@@ -262,6 +342,17 @@ function AdminPage(): ReactElement {
                             className="rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-300 hover:bg-emerald-500/20"
                           >
                             Aprovar
+                          </button>
+                        )}
+                        {s.kyc_status === "verified" ? null : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void handleVerifyKyc(s.id);
+                            }}
+                            className="rounded-lg border border-sky-500/40 bg-sky-500/10 px-3 py-1 text-xs text-sky-300 hover:bg-sky-500/20"
+                          >
+                            Verificar KYC
                           </button>
                         )}
                         {s.seller_status === "suspended" ? null : (
@@ -360,21 +451,45 @@ function AdminPage(): ReactElement {
                   <th className="px-5 py-4 font-medium">Método</th>
                   <th className="px-5 py-4 text-right font-medium">Valor</th>
                   <th className="px-5 py-4 font-medium">Status</th>
+                  <th className="px-5 py-4 text-right font-medium">Liberação</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {data.recentTransactions.map((tx) => (
-                  <tr key={tx.id} className="hover:bg-white/[0.03]">
-                    <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{tx.id.slice(0, 8)}</td>
-                    <td className="px-5 py-3 text-muted-foreground">{formatDateTime(tx.created_at)}</td>
-                    <td className="px-5 py-3 text-foreground">{tx.description ?? "Cobrança"}</td>
-                    <td className="px-5 py-3 text-xs uppercase text-muted-foreground">{tx.payment_method ?? "—"}</td>
-                    <td className="px-5 py-3 text-right font-mono text-foreground">{formatBRL(tx.amount_cents)}</td>
-                    <td className="px-5 py-3">
-                      <StatusBadge status={tx.status} />
-                    </td>
-                  </tr>
-                ))}
+                {data.recentTransactions.map((tx) => {
+                  const parsed = adminTxMetaSchema.safeParse(tx.metadata);
+                  const released = parsed.success && parsed.data.released_at !== undefined;
+                  return (
+                    <tr key={tx.id} className="hover:bg-white/[0.03]">
+                      <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{tx.id.slice(0, 8)}</td>
+                      <td className="px-5 py-3 text-muted-foreground">{formatDateTime(tx.created_at)}</td>
+                      <td className="px-5 py-3 text-foreground">{tx.description ?? "Cobrança"}</td>
+                      <td className="px-5 py-3 text-xs uppercase text-muted-foreground">{tx.payment_method ?? "—"}</td>
+                      <td className="px-5 py-3 text-right font-mono text-foreground">{formatBRL(tx.amount_cents)}</td>
+                      <td className="px-5 py-3">
+                        <StatusBadge status={tx.status} />
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        {tx.status === "paid" ? (
+                          released ? (
+                            <span className="text-xs text-emerald-400">Liberado</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                void handleRelease(tx.id);
+                              }}
+                              className="rounded-lg border border-primary/40 bg-accent/50 px-2.5 py-1 text-xs text-accent-foreground hover:bg-accent"
+                            >
+                              Liberar saldo
+                            </button>
+                          )
+                        ) : (
+                          <span className="text-xs text-muted-foreground">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -509,6 +624,63 @@ function AdminPage(): ReactElement {
               </button>
             </form>
           )}
+        </TabsContent>
+
+        <TabsContent value="reports" className="mt-4">
+          <div className="glass glass-lit rounded-3xl p-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-semibold text-foreground">Relatório financeiro por período</h2>
+                <p className="text-xs text-muted-foreground">Consolidado das transações registradas na plataforma.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <select
+                  aria-label="Período do relatório"
+                  value={reportDays}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    if (val === "all" || val === "7" || val === "30" || val === "90") {
+                      setReportDays(val);
+                    }
+                  }}
+                  className="rounded-xl border border-input bg-card px-3 py-2 text-xs text-foreground"
+                >
+                  <option value="7">Últimos 7 dias</option>
+                  <option value="30">Últimos 30 dias</option>
+                  <option value="90">Últimos 90 dias</option>
+                  <option value="all">Todo o período</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={handleExportReport}
+                  className="btn-neon inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold"
+                >
+                  <Download className="size-3.5" /> Exportar CSV
+                </button>
+              </div>
+            </div>
+
+            <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-border bg-secondary/40 p-4">
+                <p className="text-xs text-muted-foreground">Volume bruto pago</p>
+                <p className="mt-1 font-mono text-xl font-semibold text-foreground">{formatBRL(report.grossCents)}</p>
+              </div>
+              <div className="rounded-2xl border border-border bg-secondary/40 p-4">
+                <p className="text-xs text-muted-foreground">Receita de taxas</p>
+                <p className="mt-1 font-mono text-xl font-semibold neon-text">{formatBRL(report.feeCents)}</p>
+              </div>
+              <div className="rounded-2xl border border-border bg-secondary/40 p-4">
+                <p className="text-xs text-muted-foreground">Líquido vendedores</p>
+                <p className="mt-1 font-mono text-xl font-semibold text-emerald-400">{formatBRL(report.netCents)}</p>
+              </div>
+              <div className="rounded-2xl border border-border bg-secondary/40 p-4">
+                <p className="text-xs text-muted-foreground">Taxa de aprovação</p>
+                <p className="mt-1 font-mono text-xl font-semibold text-foreground">
+                  {report.approvalRate.toFixed(1)}%
+                </p>
+              </div>
+            </div>
+          </div>
         </TabsContent>
 
         <TabsContent value="suspicious" className="mt-4">

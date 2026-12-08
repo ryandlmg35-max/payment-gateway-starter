@@ -1,14 +1,16 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, Download } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { ReactElement } from "react";
+import { z } from "zod";
 import { EmptyState } from "@/components/app/empty-state";
 import { PageHeader } from "@/components/app/page-header";
 import { StatusBadge } from "@/components/app/status-badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { downloadCsv } from "@/lib/csv";
 import { formatBRL, formatDateTime } from "@/lib/format";
 import { STATUS_LABEL, useTransactions } from "@/lib/use-transactions";
-import type { TransactionStatus } from "@/lib/use-transactions";
+import type { Transaction, TransactionStatus } from "@/lib/use-transactions";
 
 export const Route = createFileRoute("/_authenticated/transacoes")({
   component: Transactions,
@@ -35,6 +37,27 @@ const STATUSES = Object.keys(STATUS_LABEL).filter(
   (k): k is TransactionStatus => k in STATUS_LABEL,
 );
 
+const txMetaSchema = z.object({
+  fee_cents: z.number().int().optional(),
+  net_cents: z.number().int().optional(),
+});
+
+interface ExtractedAmounts {
+  feeCents: number | null;
+  netCents: number | null;
+}
+
+function extractAmounts(row: Transaction): ExtractedAmounts {
+  const parsed = txMetaSchema.safeParse(row.metadata);
+  if (!parsed.success) {
+    return { feeCents: null, netCents: null };
+  }
+  const feeCents = parsed.data.fee_cents ?? null;
+  const netCents =
+    parsed.data.net_cents ?? (feeCents === null ? null : row.amount_cents - feeCents);
+  return { feeCents, netCents };
+}
+
 const selectClass =
   "rounded-xl border border-input bg-card px-3 py-2 text-sm text-foreground outline-none focus:ring-2 focus:ring-ring";
 
@@ -53,6 +76,26 @@ function Transactions(): ReactElement {
     );
   }, [data, period, status]);
 
+  function handleExport(): void {
+    downloadCsv(
+      `vexli-transacoes-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["ID", "Data", "Descrição", "Método", "Bruto (R$)", "Taxa (R$)", "Líquido (R$)", "Status"],
+      rows.map((r) => {
+        const { feeCents, netCents } = extractAmounts(r);
+        return [
+          r.id,
+          formatDateTime(r.created_at),
+          r.description ?? "Cobrança",
+          r.payment_method ?? "",
+          (r.amount_cents / 100).toFixed(2),
+          feeCents === null ? "" : (feeCents / 100).toFixed(2),
+          netCents === null ? "" : (netCents / 100).toFixed(2),
+          STATUS_LABEL[r.status],
+        ];
+      }),
+    );
+  }
+
   if (error !== null) {
     return (
       <EmptyState
@@ -67,7 +110,7 @@ function Transactions(): ReactElement {
     <div>
       <PageHeader
         title="Transações"
-        description="Histórico completo com status, valor bruto, taxas e líquido."
+        description="Histórico completo com status, valor bruto, taxas e valor líquido."
         action={
           <div className="flex flex-wrap gap-2">
             <select
@@ -99,6 +142,15 @@ function Transactions(): ReactElement {
                 </option>
               ))}
             </select>
+            {rows.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleExport}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-input bg-secondary px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-primary/50 hover:text-accent-foreground"
+              >
+                <Download className="size-3.5" /> Exportar CSV
+              </button>
+            ) : null}
           </div>
         }
       />
@@ -113,12 +165,13 @@ function Transactions(): ReactElement {
         />
       ) : (
         <div className="glass glass-lit overflow-x-auto rounded-3xl">
-          <table className="w-full min-w-[720px] text-left text-sm">
+          <table className="w-full min-w-[780px] text-left text-sm">
             <thead className="text-xs uppercase tracking-wider text-muted-foreground">
               <tr>
                 <th className="px-5 py-4 font-medium">ID</th>
                 <th className="px-5 py-4 font-medium">Data</th>
                 <th className="px-5 py-4 font-medium">Descrição</th>
+                <th className="px-5 py-4 font-medium">Método</th>
                 <th className="px-5 py-4 text-right font-medium">Bruto</th>
                 <th className="px-5 py-4 text-right font-medium">Taxa</th>
                 <th className="px-5 py-4 text-right font-medium">Líquido</th>
@@ -126,24 +179,29 @@ function Transactions(): ReactElement {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {rows.map((r) => (
-                <tr key={r.id} className="transition-colors hover:bg-white/[0.03]">
-                  <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{r.id.slice(0, 8)}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{formatDateTime(r.created_at)}</td>
-                  <td className="px-5 py-3 text-foreground">{r.description ?? "Cobrança"}</td>
-                  <td className="px-5 py-3 text-right text-foreground">{formatBRL(r.amount_cents)}</td>
-                  <td className="px-5 py-3 text-right text-muted-foreground">—</td>
-                  <td className="px-5 py-3 text-right text-muted-foreground">—</td>
-                  <td className="px-5 py-3">
-                    <StatusBadge status={r.status} />
-                  </td>
-                </tr>
-              ))}
+              {rows.map((r) => {
+                const { feeCents, netCents } = extractAmounts(r);
+                return (
+                  <tr key={r.id} className="transition-colors hover:bg-white/[0.03]">
+                    <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{r.id.slice(0, 8)}</td>
+                    <td className="px-5 py-3 text-muted-foreground">{formatDateTime(r.created_at)}</td>
+                    <td className="px-5 py-3 text-foreground">{r.description ?? "Cobrança"}</td>
+                    <td className="px-5 py-3 text-xs uppercase text-muted-foreground">{r.payment_method ?? "—"}</td>
+                    <td className="px-5 py-3 text-right font-mono text-foreground">{formatBRL(r.amount_cents)}</td>
+                    <td className="px-5 py-3 text-right font-mono text-muted-foreground">
+                      {feeCents === null ? "—" : formatBRL(feeCents)}
+                    </td>
+                    <td className="px-5 py-3 text-right font-mono font-medium text-emerald-400">
+                      {netCents === null ? "—" : formatBRL(netCents)}
+                    </td>
+                    <td className="px-5 py-3">
+                      <StatusBadge status={r.status} />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
-          <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
-            Taxa e líquido serão preenchidos quando o ledger do backend estiver ativo.
-          </p>
         </div>
       )}
     </div>

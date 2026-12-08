@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supabase } from "@/integrations/supabase/client";
-import { getMyAccountMeta } from "@/lib/admin.functions";
+import { getMyAccountMeta, requestMyKycReview } from "@/lib/admin.functions";
 
 export const Route = createFileRoute("/_authenticated/configuracoes")({
   component: ConfiguracoesPage,
@@ -36,6 +36,7 @@ function ConfiguracoesPage(): ReactElement {
   const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState("");
   const [copiedWebhook, setCopiedWebhook] = useState(false);
+  const [requestingKyc, setRequestingKyc] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: ["my-profile"],
@@ -117,6 +118,18 @@ function ConfiguracoesPage(): ReactElement {
     } catch {
       toast.error("Não foi possível copiar.");
     }
+  }
+
+  async function handleRequestKyc(): Promise<void> {
+    setRequestingKyc(true);
+    const res = await requestMyKycReview();
+    setRequestingKyc(false);
+    if (!res.ok) {
+      toast.error(res.message ?? "Não foi possível solicitar verificação.");
+      return;
+    }
+    toast.success("Verificação enviada para análise");
+    await queryClient.invalidateQueries({ queryKey: ["account-meta"] });
   }
 
   return (
@@ -205,6 +218,44 @@ function ConfiguracoesPage(): ReactElement {
                       ? "Suspenso"
                       : "Pendente"}
                 </Badge>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-sm">
+                <div>
+                  <span className="text-muted-foreground">Verificação KYC</span>
+                  <p className="text-[11px] text-muted-foreground">
+                    {metaQuery.data?.kycStatus === "verified"
+                      ? "Identidade verificada"
+                      : metaQuery.data?.kycStatus === "under_review"
+                        ? "Em análise pela equipe"
+                        : metaQuery.data?.kycStatus === "rejected"
+                          ? "Recusada — solicite nova revisão"
+                          : "Não iniciada"}
+                  </p>
+                </div>
+                {metaQuery.data?.kycStatus === "verified" || metaQuery.data?.kycStatus === "under_review" ? (
+                  <Badge
+                    variant="outline"
+                    className={
+                      metaQuery.data.kycStatus === "verified"
+                        ? "border-emerald-500/40 bg-emerald-950/60 text-emerald-300"
+                        : "border-sky-500/40 bg-sky-950/60 text-sky-300"
+                    }
+                  >
+                    {metaQuery.data.kycStatus === "verified" ? "Verificado" : "Em análise"}
+                  </Badge>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={requestingKyc}
+                    onClick={() => {
+                      void handleRequestKyc();
+                    }}
+                    className="rounded-xl border border-primary/40 bg-accent/50 px-3 py-1.5 text-xs font-medium text-accent-foreground hover:bg-accent disabled:opacity-50"
+                  >
+                    {requestingKyc ? "Enviando…" : "Solicitar verificação"}
+                  </button>
+                )}
               </div>
 
               <div className="flex items-center justify-between rounded-2xl border border-border bg-secondary/40 px-4 py-3 text-sm">

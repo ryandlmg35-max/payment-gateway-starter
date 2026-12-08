@@ -308,3 +308,161 @@ export const adminUpdateFees = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+const releaseTxSchema = z.object({
+  transactionId: z.uuid(),
+});
+
+const jsonObjectSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
+
+const txMetaReleaseSchema = z.object({
+  fee_cents: z.number().int().optional(),
+  net_cents: z.number().int().optional(),
+  released_at: z.string().optional(),
+});
+
+export const adminReleaseTransaction = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(releaseTxSchema)
+  .handler(async ({ context, data }): Promise<{ ok: boolean; message?: string }> => {
+    const [{ supabaseAdmin }, { releasePendingInLedger }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("@/lib/ledger.server"),
+    ]);
+
+    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (isAdmin !== true) {
+      return { ok: false, message: "Acesso negado." };
+    }
+
+    const { data: tx } = await supabaseAdmin
+      .from("transactions")
+      .select("id, user_id, amount_cents, status, metadata")
+      .eq("id", data.transactionId)
+      .maybeSingle();
+
+    if (tx === null || tx.status !== "paid") {
+      return { ok: false, message: "Somente vendas pagas podem ter saldo liberado." };
+    }
+
+    const parsed = txMetaReleaseSchema.safeParse(tx.metadata);
+    const meta = parsed.success ? parsed.data : {};
+    if (meta.released_at !== undefined) {
+      return { ok: false, message: "O saldo desta transação já foi liberado." };
+    }
+
+    const netCents = meta.net_cents ?? tx.amount_cents - (meta.fee_cents ?? 0);
+    if (netCents <= 0) {
+      return { ok: false, message: "Valor líquido inválido para liberação." };
+    }
+
+    try {
+      await releasePendingInLedger({
+        sellerId: tx.user_id,
+        paymentId: tx.id,
+        amountCents: netCents,
+      });
+    } catch {
+      return { ok: false, message: "Saldo pendente insuficiente no ledger para liberar esta venda." };
+    }
+
+    const baseMeta = jsonObjectSchema.safeParse(tx.metadata);
+    const nextMeta = baseMeta.success
+      ? { ...baseMeta.data, released_at: new Date().toISOString() }
+      : { released_at: new Date().toISOString() };
+
+    await supabaseAdmin
+      .from("transactions")
+      .update({ metadata: nextMeta })
+      .eq("id", tx.id);
+
+    await supabaseAdmin.from("audit_logs").insert({
+      actor_id: context.userId,
+      action: "admin.balance_released",
+      target_type: "transaction",
+      target_id: tx.id,
+      meta: { seller_id: tx.user_id, amount_cents: netCents },
+    });
+
+    return { ok: true };
+  });
+
+export const requestMyKycReview = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ ok: boolean; message?: string }> => {
+    const [{ supabaseAdmin }, { ensureUserProfile }] = await Promise.all([
+      import("@/integrations/supabase/client.server"),
+      import("@/lib/ledger.server"),
+    ]);
+
+    await ensureUserProfile(context.userId);
+    const { data: profile } = await supabaseAdmin
+      .from("profiles")
+      .select("kyc_status")
+      .eq("id", context.userId)
+      .maybeSingle();
+
+    if (profile?.kyc_status === "verified") {
+      return { ok: false, message: "Sua identidade já está verificada." };
+    }
+
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ kyc_status: "under_review" })
+      .eq("id", context.userId);
+
+    if (error !== null) {
+      return { ok: false, message: error.message };
+    }
+
+    await supabaseAdmin.from("audit_logs").insert({
+      actor_id: context.userId,
+      action: "seller.kyc_requested",
+      target_type: "profile",
+      target_id: context.userId,
+      meta: { kyc_status: "under_review" },
+    });
+
+    return { ok: true };
+  });
+
+const setKycSchema = z.object({
+  sellerId: z.uuid(),
+  kycStatus: z.enum(["verified", "rejected"]),
+});
+
+export const adminSetKycStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(setKycSchema)
+  .handler(async ({ context, data }): Promise<{ ok: boolean; message?: string }> => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: isAdmin } = await supabaseAdmin.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (isAdmin !== true) {
+      return { ok: false, message: "Acesso negado." };
+    }
+
+    const { error } = await supabaseAdmin
+      .from("profiles")
+      .update({ kyc_status: data.kycStatus })
+      .eq("id", data.sellerId);
+
+    if (error !== null) {
+      return { ok: false, message: error.message };
+    }
+
+    await supabaseAdmin.from("audit_logs").insert({
+      actor_id: context.userId,
+      action: "admin.kyc_status_changed",
+      target_type: "profile",
+      target_id: data.sellerId,
+      meta: { kyc_status: data.kycStatus },
+    });
+
+    return { ok: true };
+  });

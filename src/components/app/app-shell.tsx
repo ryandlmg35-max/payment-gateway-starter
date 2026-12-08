@@ -10,6 +10,7 @@ import {
   Package,
   ReceiptText,
   Settings,
+  Shield,
   X,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -17,9 +18,18 @@ import { useState } from "react";
 import type { ReactElement, ReactNode } from "react";
 import { Logo } from "@/components/brand/logo";
 import { supabase } from "@/integrations/supabase/client";
+import { getMyAccountMeta } from "@/lib/admin.functions";
 
 interface NavItem {
-  to: "/dashboard" | "/produtos" | "/links" | "/transacoes" | "/saques" | "/extrato" | "/configuracoes";
+  to:
+    | "/dashboard"
+    | "/produtos"
+    | "/links"
+    | "/transacoes"
+    | "/saques"
+    | "/extrato"
+    | "/configuracoes"
+    | "/admin";
   label: string;
   short: string;
   icon: LucideIcon;
@@ -54,7 +64,16 @@ export function AppShell({ children }: { children: ReactNode }): ReactElement {
   const queryClient = useQueryClient();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const email = useCurrentEmail();
-  const current = NAV.find((n) => n.to === pathname);
+  const { data: meta } = useQuery({
+    queryKey: ["account-meta"],
+    queryFn: () => getMyAccountMeta(),
+    staleTime: 5 * 60_000,
+  });
+  const navItems: ReadonlyArray<NavItem> =
+    meta?.isAdmin === true
+      ? [...NAV, { to: "/admin", label: "Administração", short: "Admin", icon: Shield }]
+      : NAV;
+  const current = navItems.find((n) => n.to === pathname);
 
   async function handleSignOut(): Promise<void> {
     await queryClient.cancelQueries();
@@ -72,7 +91,7 @@ export function AppShell({ children }: { children: ReactNode }): ReactElement {
       </div>
       <p className="mb-2 px-3 font-mono text-[10px] uppercase tracking-[0.25em] text-muted-foreground">Menu</p>
       <div className="flex flex-col gap-1">
-        {NAV.map((item) => {
+        {navItems.map((item) => {
           const Icon = item.icon;
           return (
             <Link

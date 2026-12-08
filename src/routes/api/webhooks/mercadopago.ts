@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
+import type { Json } from "@/integrations/supabase/types";
 
 const webhookPayloadSchema = z.object({
   id: z.union([z.string(), z.number()]).optional(),
@@ -14,7 +15,16 @@ const webhookPayloadSchema = z.object({
 
 const metadataSchema = z.object({
   payment_link_id: z.string().optional(),
+  fee_cents: z.number().int().optional(),
+  released_at: z.string().optional(),
 });
+
+const jsonRecordSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
+
+function mergeMetadata(existing: Json, patch: Record<string, string | number | boolean | null>): Json {
+  const parsed = jsonRecordSchema.safeParse(existing);
+  return parsed.success ? { ...parsed.data, ...patch } : patch;
+}
 
 export const Route = createFileRoute("/api/webhooks/mercadopago")({
   server: {
@@ -23,7 +33,7 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
         const [
           { getDefaultPSP, getMercadoPagoWebhookSecret, verifyMercadoPagoSignature },
           { supabaseAdmin },
-          { calculatePixFeeCents, getPlatformFeesServer, recordSaleInLedger },
+          { calculatePixFeeCents, getPlatformFeesServer, recordSaleInLedger, refundSaleInLedger },
         ] = await Promise.all([
           import("@/lib/psp/mercadopago.server"),
           import("@/integrations/supabase/client.server"),
@@ -112,7 +122,7 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
           info = await psp.getPayment(dataId);
         } catch (error) {
           // Pagamento inexistente (ex.: teste do painel com id 123456): responde 200.
-          if (error instanceof Error && error.message === "PSP_ERROR:404") {
+          if (String(error).includes("PSP_ERROR:404")) {
             return new Response(JSON.stringify({ ignored: true }), {
               status: 200,
               headers: { "content-type": "application/json" },
@@ -135,39 +145,77 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
         }
 
         if (tx.status !== info.status) {
-          const { error: updateErr } = await supabaseAdmin
-            .from("transactions")
-            .update({ status: info.status })
-            .eq("id", tx.id)
-            .eq("status", tx.status);
+          const metaParsed = metadataSchema.safeParse(tx.metadata);
+          const metaData = metaParsed.success ? metaParsed.data : {};
 
-          if (updateErr === null && tx.status === "pending" && info.status === "paid") {
+          if (tx.status === "pending" && info.status === "paid") {
             const fees = await getPlatformFeesServer();
             const feeCents = calculatePixFeeCents(tx.amount_cents, fees);
+            const netCents = tx.amount_cents - feeCents;
 
-            // Lançamento imutável no ledger (idempotente por sale:<tx.id>)
-            await recordSaleInLedger({
-              sellerId: tx.user_id,
-              paymentId: tx.id,
-              grossCents: tx.amount_cents,
-              feeCents,
+            const updatedMeta = mergeMetadata(tx.metadata, {
+              fee_cents: feeCents,
+              net_cents: netCents,
+              paid_at: new Date().toISOString(),
             });
 
-            const meta = metadataSchema.safeParse(tx.metadata);
-            const linkId = meta.success ? meta.data.payment_link_id : undefined;
-            if (linkId !== undefined) {
-              const { data: link } = await supabaseAdmin
-                .from("payment_links")
-                .select("sales_count")
-                .eq("id", linkId)
-                .maybeSingle();
-              if (link !== null) {
+            const { error: updateErr } = await supabaseAdmin
+              .from("transactions")
+              .update({ status: "paid", metadata: updatedMeta })
+              .eq("id", tx.id)
+              .eq("status", "pending");
+
+            if (updateErr === null) {
+              await recordSaleInLedger({
+                sellerId: tx.user_id,
+                paymentId: tx.id,
+                grossCents: tx.amount_cents,
+                feeCents,
+              });
+
+              const linkId = metaData.payment_link_id;
+              const linkRes =
+                linkId === undefined
+                  ? null
+                  : await supabaseAdmin
+                      .from("payment_links")
+                      .select("sales_count")
+                      .eq("id", linkId)
+                      .maybeSingle();
+              if (linkId !== undefined && linkRes !== null && linkRes.data !== null) {
                 await supabaseAdmin
                   .from("payment_links")
-                  .update({ sales_count: link.sales_count + 1 })
+                  .update({ sales_count: linkRes.data.sales_count + 1 })
                   .eq("id", linkId);
               }
             }
+          } else if (tx.status === "paid" && info.status === "refunded") {
+            const feeCents = metaData.fee_cents ?? 0;
+            const fromAvailable = metaData.released_at !== undefined;
+            const { error: updateErr } = await supabaseAdmin
+              .from("transactions")
+              .update({
+                status: "refunded",
+                metadata: mergeMetadata(tx.metadata, { refunded_at: new Date().toISOString() }),
+              })
+              .eq("id", tx.id)
+              .eq("status", "paid");
+
+            if (updateErr === null) {
+              await refundSaleInLedger({
+                sellerId: tx.user_id,
+                paymentId: tx.id,
+                grossCents: tx.amount_cents,
+                feeCents,
+                fromAvailable,
+              });
+            }
+          } else {
+            await supabaseAdmin
+              .from("transactions")
+              .update({ status: info.status })
+              .eq("id", tx.id)
+              .eq("status", tx.status);
           }
         }
 

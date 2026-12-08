@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { formatCPF, formatPhoneBR, isValidCPF } from "@/lib/cpf";
+import { buildCsv } from "@/lib/csv";
 import { verifyMercadoPagoSignature } from "@/lib/psp/mercadopago.server";
 
 async function sign(manifest: string, secret: string): Promise<string> {
@@ -71,5 +72,13 @@ describe("Mercado Pago webhook signature", () => {
       nowSeconds: now + 10,
     });
     expect(tampered).toBe(false);
+  });
+});
+
+describe("CSV export builder", () => {
+  it("escapes quotes, commas and neutralizes formula injection", () => {
+    const csv = buildCsv(["Nome", "Valor"], [['Produto "A", Pro', "=CMD|'/C calc'!A0"]]);
+    expect(csv).toContain('"Produto ""A"", Pro"');
+    expect(csv).toContain("'=CMD|'/C calc'!A0");
   });
 });
