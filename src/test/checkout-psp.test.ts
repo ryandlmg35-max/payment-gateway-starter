@@ -97,8 +97,8 @@ describe("VEXLI award plaques progress", () => {
     expect(mid.next?.id).toBe("50k");
     expect(mid.progressPct).toBe(50);
 
-    const max = computeAwardProgress(150_000_000);
-    expect(max.unlocked).toHaveLength(5);
+    const max = computeAwardProgress(600_000_000);
+    expect(max.unlocked).toHaveLength(6);
     expect(max.next).toBeNull();
     expect(max.progressPct).toBe(100);
   });
