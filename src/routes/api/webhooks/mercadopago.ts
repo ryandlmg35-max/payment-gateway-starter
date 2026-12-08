@@ -100,7 +100,26 @@ export const Route = createFileRoute("/api/webhooks/mercadopago")({
           });
         }
 
-        const info = await psp.getPayment(dataId);
+        if (!/^\d+$/u.test(dataId)) {
+          return new Response(JSON.stringify({ ignored: true }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }
+
+        let info;
+        try {
+          info = await psp.getPayment(dataId);
+        } catch (error) {
+          // Pagamento inexistente (ex.: teste do painel com id 123456): responde 200.
+          if (error instanceof Error && error.message === "PSP_ERROR:404") {
+            return new Response(JSON.stringify({ ignored: true }), {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            });
+          }
+          throw error;
+        }
 
         const { data: tx } = await supabaseAdmin
           .from("transactions")
