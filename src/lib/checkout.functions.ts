@@ -56,6 +56,22 @@ export const getCheckoutBySlug = createServerFn({ method: "GET" })
       return null;
     }
 
+    // Se o bucket product-images for privado, gera URL assinada temporária para o checkout público.
+    let resolvedImageUrl = product.image_url;
+    if (resolvedImageUrl !== null) {
+      const marker = "/storage/v1/object/public/product-images/";
+      const idx = resolvedImageUrl.indexOf(marker);
+      if (idx !== -1) {
+        const objectPath = decodeURIComponent(resolvedImageUrl.slice(idx + marker.length));
+        const { data: signed } = await supabaseAdmin.storage
+          .from("product-images")
+          .createSignedUrl(objectPath, 3600);
+        if (signed !== null) {
+          resolvedImageUrl = signed.signedUrl;
+        }
+      }
+    }
+
     const psp = getDefaultPSP();
     return {
       linkId: link.id,
@@ -63,7 +79,7 @@ export const getCheckoutBySlug = createServerFn({ method: "GET" })
       priceCents: link.price_cents,
       productName: product.name,
       productDescription: product.description,
-      productImageUrl: product.image_url,
+      productImageUrl: resolvedImageUrl,
       productKind: product.kind,
       pspConfigured: psp.isConfigured(),
       capabilities: psp.capabilities,

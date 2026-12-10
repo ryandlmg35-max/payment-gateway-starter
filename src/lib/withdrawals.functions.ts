@@ -2,6 +2,24 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
+export interface PublicFeesResponse {
+  pix_percent: number;
+  pix_fixed_cents: number;
+  card_percent: number;
+  card_fixed_cents: number;
+  release_days_pix: number;
+  release_days_card: number;
+  withdrawal_fee_cents: number;
+}
+
+// Lê apenas a chave pública "fees" no servidor para que platform_settings não precise ser legível pelo cliente.
+export const getPublicPlatformFees = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async (): Promise<PublicFeesResponse> => {
+    const { getPlatformFeesServer } = await import("@/lib/ledger.server");
+    return getPlatformFeesServer();
+  });
+
 const requestWithdrawalSchema = z.object({
   payoutKeyId: z.uuid(),
   amountCents: z.number().int().positive(),

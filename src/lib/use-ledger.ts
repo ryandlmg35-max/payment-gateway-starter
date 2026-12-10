@@ -3,6 +3,8 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { getPublicPlatformFees } from "@/lib/withdrawals.functions";
+import type { PublicFeesResponse } from "@/lib/withdrawals.functions";
 
 export interface SellerBalances {
   pendingCents: number;
@@ -72,32 +74,11 @@ export function useLedgerEntries(): UseQueryResult<Array<LedgerEntryRow>> {
   });
 }
 
-const feesSchema = z.object({
-  pix_percent: z.number().default(0),
-  pix_fixed_cents: z.number().int().default(0),
-  card_percent: z.number().default(0),
-  card_fixed_cents: z.number().int().default(0),
-  release_days_pix: z.number().int().default(1),
-  release_days_card: z.number().int().default(30),
-  withdrawal_fee_cents: z.number().int().default(0),
-});
-
-export type PublicPlatformFees = z.infer<typeof feesSchema>;
+export type PublicPlatformFees = PublicFeesResponse;
 
 export function usePlatformFees(): UseQueryResult<PublicPlatformFees> {
   return useQuery({
     queryKey: ["platform-fees"],
-    queryFn: async (): Promise<PublicPlatformFees> => {
-      const { data, error } = await supabase
-        .from("platform_settings")
-        .select("value")
-        .eq("key", "fees")
-        .maybeSingle();
-      if (error !== null || data === null) {
-        return feesSchema.parse({});
-      }
-      const parsed = feesSchema.safeParse(data.value);
-      return parsed.success ? parsed.data : feesSchema.parse({});
-    },
+    queryFn: () => getPublicPlatformFees(),
   });
 }
