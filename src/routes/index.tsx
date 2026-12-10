@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Award, BarChart3, Crown, Link2, QrCode, ShieldCheck, Trophy, Wallet, Zap } from "lucide-react";
+import { ArrowRight, Award, BarChart3, Crown, Link2, QrCode, ShieldCheck, Wallet, Zap } from "lucide-react";
 import type { ReactElement } from "react";
 import { Logo } from "@/components/brand/logo";
 import { Hero3D } from "@/components/fx/hero-3d";
@@ -114,31 +114,21 @@ function Landing(): ReactElement {
         </div>
       </section>
 
-      {/* Vitrine 3D de Placas e Benefícios */}
+      {/* Vitrine minimalista de Placas */}
       <section id="placas" className="relative z-10 mx-auto max-w-6xl scroll-mt-24 px-5 pb-28">
-        <div className="mx-auto max-w-3xl text-center">
-          <span className="glass inline-flex items-center gap-2 rounded-full px-3.5 py-1 font-mono text-[11px] uppercase tracking-[0.2em] text-accent-foreground">
-            <Trophy className="size-3.5 text-primary" /> Programa de Premiação VEXLI
-          </span>
-          <h2 className="mt-4 text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
-            Bata metas e ganhe <span className="neon-text">placas, Apple, Rolex e viagens</span>
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="font-mono text-[11px] uppercase tracking-[0.28em] text-accent-foreground">
+            Premiações VEXLI
+          </p>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-foreground sm:text-5xl">
+            Bata metas. <span className="neon-text">Leve a placa e o prêmio.</span>
           </h2>
           <p className="mt-3 text-sm text-muted-foreground sm:text-base">
-            Aqui quem fatura leva prêmio pesado de verdade: placas físicas de 10K a 5M, saque D+0 taxa zero, cashback no Pix e experiências VIP.
+            De 10K a 5M — placas físicas exclusivas, Apple, Rolex, viagens VIP e taxas menores conforme você escala.
           </p>
-          <div className="mt-6 flex flex-wrap justify-center gap-2">
-            {["AirPods Max", "iPhone 16 Pro Max", "MacBook Pro M4 Max", "Rolex Datejust", "Viagem Dubai 1ª Classe", "Bônus R$ 100K"].map((item) => (
-              <span
-                key={item}
-                className="glass rounded-full border border-primary/35 px-3.5 py-1 font-mono text-[11px] font-medium text-accent-foreground"
-              >
-                {item}
-              </span>
-            ))}
-          </div>
         </div>
 
-        <div className="mt-12 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="mt-14 grid gap-6 md:grid-cols-2 xl:grid-cols-3">
           {AWARD_TIERS.map((tier) => (
             <AwardPlaqueCard key={tier.id} tier={tier} />
           ))}
