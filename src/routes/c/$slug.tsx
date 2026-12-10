@@ -17,6 +17,7 @@ import {
 import { useEffect, useState } from "react";
 import type { ReactElement, SyntheticEvent } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
 import { Logo } from "@/components/brand/logo";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -28,9 +29,17 @@ import {
 } from "@/lib/checkout.functions";
 import { formatCPF, formatPhoneBR, isValidCPF } from "@/lib/cpf";
 import { formatBRL, formatDateTime } from "@/lib/format";
+import { centsToInput, parseBRLToCents } from "@/lib/money";
 import type { PSPPaymentStatus } from "@/lib/psp/types";
 
+const checkoutSearchSchema = z.object({
+  amount: z.string().optional(),
+  title: z.string().optional(),
+  ref: z.string().optional(),
+});
+
 export const Route = createFileRoute("/c/$slug")({
+  validateSearch: checkoutSearchSchema,
   loader: ({ params }) => getCheckoutBySlug({ data: { slug: params.slug } }),
   component: CheckoutPage,
   head: ({ loaderData }) => ({
@@ -51,6 +60,19 @@ interface ActiveCharge {
 
 function CheckoutPage(): ReactElement {
   const checkout = Route.useLoaderData();
+  const search = Route.useSearch();
+
+  const urlAmountCents =
+    checkout !== null && checkout.allowDynamicAmount && search.amount !== undefined
+      ? parseBRLToCents(search.amount)
+      : null;
+
+  const [customAmountInput, setCustomAmountInput] = useState<string>(() => {
+    if (urlAmountCents !== null) {
+      return centsToInput(urlAmountCents);
+    }
+    return checkout === null ? "" : centsToInput(checkout.priceCents);
+  });
 
   const [method, setMethod] = useState<"pix" | "card">("pix");
   const [name, setName] = useState("");
@@ -111,6 +133,15 @@ function CheckoutPage(): ReactElement {
     );
   }
 
+  const displayTitle =
+    checkout.allowDynamicAmount && search.title !== undefined && search.title.trim() !== ""
+      ? search.title.trim()
+      : checkout.productName;
+
+  const activeAmountCents = checkout.allowDynamicAmount
+    ? (parseBRLToCents(customAmountInput) ?? checkout.priceCents)
+    : checkout.priceCents;
+
   async function handleSubmit(event: SyntheticEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     if (checkout === null) {
@@ -121,6 +152,13 @@ function CheckoutPage(): ReactElement {
     if (method === "card") {
       setFormError("Pagamento com cartão ainda não está habilitado para este vendedor. Utilize Pix.");
       return;
+    }
+    if (checkout.allowDynamicAmount) {
+      const parsed = parseBRLToCents(customAmountInput);
+      if (parsed === null || parsed < 100) {
+        setFormError("Informe um valor válido de pelo menos R$ 1,00.");
+        return;
+      }
     }
     if (name.trim().length < 2) {
       setFormError("Informe seu nome completo.");
@@ -140,6 +178,12 @@ function CheckoutPage(): ReactElement {
         buyerCpf: cpf,
         buyerPhone: phone.trim() === "" ? undefined : phone.trim(),
         idempotencyKey,
+        customAmountCents: checkout.allowDynamicAmount ? activeAmountCents : undefined,
+        customTitle:
+          checkout.allowDynamicAmount && search.title !== undefined && search.title.trim() !== ""
+            ? search.title.trim()
+            : undefined,
+        externalRef: search.ref,
       },
     });
     setSubmitting(false);
@@ -203,12 +247,12 @@ function CheckoutPage(): ReactElement {
             </div>
             <h1 className="text-2xl font-semibold text-foreground">Pagamento aprovado!</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              Recebemos a confirmação do seu pagamento para <strong className="text-foreground">{checkout.productName}</strong>.
+              Recebemos a confirmação do seu pagamento para <strong className="text-foreground">{displayTitle}</strong>.
             </p>
             <div className="mt-6 rounded-2xl border border-border bg-secondary/50 p-4 text-left text-xs">
               <div className="flex justify-between py-1">
                 <span className="text-muted-foreground">Valor pago</span>
-                <span className="font-mono font-semibold text-foreground">{formatBRL(checkout.priceCents)}</span>
+                <span className="font-mono font-semibold text-foreground">{formatBRL(activeAmountCents)}</span>
               </div>
               <div className="flex justify-between py-1">
                 <span className="text-muted-foreground">Transação</span>
@@ -267,7 +311,7 @@ function CheckoutPage(): ReactElement {
                 </div>
 
                 <div className="p-6">
-                  <h1 className="text-xl font-semibold tracking-tight text-foreground">{checkout.productName}</h1>
+                  <h1 className="text-xl font-semibold tracking-tight text-foreground">{displayTitle}</h1>
                   {checkout.productDescription === null ? null : (
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                       {checkout.productDescription}
@@ -277,7 +321,7 @@ function CheckoutPage(): ReactElement {
                   <div className="mt-6 flex items-baseline justify-between border-t border-border pt-5">
                     <span className="text-xs uppercase tracking-wider text-muted-foreground">Total</span>
                     <span className="neon-text font-mono text-3xl font-semibold">
-                      {formatBRL(checkout.priceCents)}
+                      {formatBRL(activeAmountCents)}
                     </span>
                   </div>
                 </div>
@@ -314,6 +358,25 @@ function CheckoutPage(): ReactElement {
                   )}
 
                   <div className="mt-5 space-y-4">
+                    {checkout.allowDynamicAmount ? (
+                      <div className="space-y-1.5">
+                        <Label htmlFor="buyer-amount">
+                          {urlAmountCents === null ? "Valor a pagar (R$) *" : "Valor detectado pela loja (R$) *"}
+                        </Label>
+                        <Input
+                          id="buyer-amount"
+                          required
+                          inputMode="decimal"
+                          value={customAmountInput}
+                          onChange={(e) => {
+                            setCustomAmountInput(e.target.value);
+                          }}
+                          placeholder="50,00"
+                          className="font-mono text-base"
+                        />
+                      </div>
+                    ) : null}
+
                     <div className="space-y-1.5">
                       <Label htmlFor="buyer-name">Nome completo *</Label>
                       <Input
@@ -430,7 +493,7 @@ function CheckoutPage(): ReactElement {
                     <QrCode className="size-4" />
                     {submitting
                       ? "Gerando cobrança Pix…"
-                      : `Pagar ${formatBRL(checkout.priceCents)} com Pix`}
+                      : `Pagar ${formatBRL(activeAmountCents)} com Pix`}
                   </button>
                 </form>
               ) : (

@@ -2,6 +2,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import {
+  STANDALONE_DYNAMIC_CATEGORY,
+  STANDALONE_FIXED_CATEGORY,
+} from "@/lib/links.functions";
 import { uploadProductImageServer } from "@/lib/products.functions";
 
 export type Product = Database["public"]["Tables"]["products"]["Row"];
@@ -76,7 +80,12 @@ export function useProducts(): UseQueryResult<Array<Product>> {
       if (error !== null) {
         throw new Error(error.message);
       }
-      return data;
+      // Oculta produtos internos criados automaticamente para links avulsos/API.
+      return data.filter(
+        (p) =>
+          p.category !== STANDALONE_FIXED_CATEGORY &&
+          p.category !== STANDALONE_DYNAMIC_CATEGORY,
+      );
     },
   });
 }

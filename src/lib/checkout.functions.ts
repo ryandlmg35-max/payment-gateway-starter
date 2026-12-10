@@ -1,12 +1,14 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { cleanDigits, isValidCPF } from "@/lib/cpf";
+import { STANDALONE_DYNAMIC_CATEGORY } from "@/lib/links.functions";
 import type { PSPCapabilities, PSPPaymentStatus } from "@/lib/psp/types";
 
 export interface PublicCheckoutData {
   linkId: string;
   slug: string;
   priceCents: number;
+  allowDynamicAmount: boolean;
   productName: string;
   productDescription: string | null;
   productImageUrl: string | null;
@@ -44,7 +46,7 @@ export const getCheckoutBySlug = createServerFn({ method: "GET" })
 
     const { data: link, error } = await supabaseAdmin
       .from("payment_links")
-      .select("id, slug, price_cents, active, product:products(id, name, description, image_url, kind, status)")
+      .select("id, slug, price_cents, active, product:products(id, name, description, image_url, kind, status, category)")
       .eq("slug", data.slug)
       .maybeSingle();
 
@@ -77,6 +79,7 @@ export const getCheckoutBySlug = createServerFn({ method: "GET" })
       linkId: link.id,
       slug: link.slug,
       priceCents: link.price_cents,
+      allowDynamicAmount: product.category === STANDALONE_DYNAMIC_CATEGORY,
       productName: product.name,
       productDescription: product.description,
       productImageUrl: resolvedImageUrl,
@@ -93,6 +96,9 @@ const chargeInputSchema = z.object({
   buyerCpf: z.string().min(11).max(18),
   buyerPhone: z.string().max(24).optional(),
   idempotencyKey: z.string().min(8).max(80),
+  customAmountCents: z.number().int().min(100).max(50_000_000).optional(),
+  customTitle: z.string().min(1).max(120).optional(),
+  externalRef: z.string().max(120).optional(),
 });
 
 export const createPixCheckoutCharge = createServerFn({ method: "POST" })
@@ -121,13 +127,20 @@ export const createPixCheckoutCharge = createServerFn({ method: "POST" })
 
     const { data: link, error: linkError } = await supabaseAdmin
       .from("payment_links")
-      .select("id, user_id, slug, price_cents, active, product:products(id, name, status)")
+      .select("id, user_id, slug, price_cents, active, product:products(id, name, status, category)")
       .eq("slug", data.slug)
       .maybeSingle();
 
     if (linkError !== null || link === null || !link.active || link.product === null || link.product.status !== "active") {
       return { ok: false, code: "link_unavailable", message: "Este link de pagamento não está mais disponível." };
     }
+
+    // Somente links dinâmicos aceitam valor enviado via URL/comprador; links fixos sempre usam link.price_cents.
+    const isDynamic = link.product.category === STANDALONE_DYNAMIC_CATEGORY;
+    const finalAmountCents =
+      isDynamic && data.customAmountCents !== undefined ? data.customAmountCents : link.price_cents;
+    const finalTitle =
+      isDynamic && data.customTitle !== undefined ? data.customTitle.trim() : link.product.name;
 
     const transactionId = crypto.randomUUID();
     const request = getRequest();
@@ -137,8 +150,8 @@ export const createPixCheckoutCharge = createServerFn({ method: "POST" })
 
     try {
       const charge = await psp.createPixCharge({
-        amountCents: link.price_cents,
-        description: link.product.name,
+        amountCents: finalAmountCents,
+        description: finalTitle,
         externalReference: transactionId,
         payerName: data.buyerName.trim(),
         payerEmail: data.buyerEmail.trim().toLowerCase(),
@@ -150,17 +163,18 @@ export const createPixCheckoutCharge = createServerFn({ method: "POST" })
       const { error: insertError } = await supabaseAdmin.from("transactions").insert({
         id: transactionId,
         user_id: link.user_id,
-        amount_cents: link.price_cents,
+        amount_cents: finalAmountCents,
         currency: "BRL",
         status: charge.status,
         payment_method: "pix",
-        description: link.product.name,
+        description: finalTitle,
         external_id: charge.pspPaymentId,
         metadata: {
           psp: psp.providerName,
           payment_link_id: link.id,
           product_id: link.product.id,
           slug: link.slug,
+          external_reference: data.externalRef ?? null,
           idempotency_key: data.idempotencyKey,
           buyer_name: data.buyerName.trim(),
           buyer_email: data.buyerEmail.trim().toLowerCase(),

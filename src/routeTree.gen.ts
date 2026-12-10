@@ -24,6 +24,7 @@ import { Route as AuthenticatedProdutosRouteImport } from './routes/_authenticat
 import { Route as AuthenticatedSaquesRouteImport } from './routes/_authenticated/saques'
 import { Route as AuthenticatedTransacoesRouteImport } from './routes/_authenticated/transacoes'
 import { Route as CSlugRouteImport } from './routes/c/$slug'
+import { Route as ApiV1CheckoutRouteImport } from './routes/api/v1/checkout'
 import { Route as ApiWebhooksMercadopagoRouteImport } from './routes/api/webhooks/mercadopago'
 
 const IndexRoute = IndexRouteImport.update({
@@ -101,6 +102,11 @@ const CSlugRoute = CSlugRouteImport.update({
   path: '/c/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiV1CheckoutRoute = ApiV1CheckoutRouteImport.update({
+  id: '/api/v1/checkout',
+  path: '/api/v1/checkout',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWebhooksMercadopagoRoute = ApiWebhooksMercadopagoRouteImport.update({
   id: '/api/webhooks/mercadopago',
   path: '/api/webhooks/mercadopago',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/saques': typeof AuthenticatedSaquesRoute
   '/transacoes': typeof AuthenticatedTransacoesRoute
   '/c/$slug': typeof CSlugRoute
+  '/api/v1/checkout': typeof ApiV1CheckoutRoute
   '/api/webhooks/mercadopago': typeof ApiWebhooksMercadopagoRoute
 }
 export interface FileRoutesByTo {
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/saques': typeof AuthenticatedSaquesRoute
   '/transacoes': typeof AuthenticatedTransacoesRoute
   '/c/$slug': typeof CSlugRoute
+  '/api/v1/checkout': typeof ApiV1CheckoutRoute
   '/api/webhooks/mercadopago': typeof ApiWebhooksMercadopagoRoute
 }
 export interface FileRoutesById {
@@ -158,6 +166,7 @@ export interface FileRoutesById {
   '/_authenticated/saques': typeof AuthenticatedSaquesRoute
   '/_authenticated/transacoes': typeof AuthenticatedTransacoesRoute
   '/c/$slug': typeof CSlugRoute
+  '/api/v1/checkout': typeof ApiV1CheckoutRoute
   '/api/webhooks/mercadopago': typeof ApiWebhooksMercadopagoRoute
 }
 export interface FileRouteTypes {
@@ -177,6 +186,7 @@ export interface FileRouteTypes {
     | '/saques'
     | '/transacoes'
     | '/c/$slug'
+    | '/api/v1/checkout'
     | '/api/webhooks/mercadopago'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -194,6 +204,7 @@ export interface FileRouteTypes {
     | '/saques'
     | '/transacoes'
     | '/c/$slug'
+    | '/api/v1/checkout'
     | '/api/webhooks/mercadopago'
   id:
     | '__root__'
@@ -212,6 +223,7 @@ export interface FileRouteTypes {
     | '/_authenticated/saques'
     | '/_authenticated/transacoes'
     | '/c/$slug'
+    | '/api/v1/checkout'
     | '/api/webhooks/mercadopago'
   fileRoutesById: FileRoutesById
 }
@@ -222,6 +234,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   TermosRoute: typeof TermosRoute
   CSlugRoute: typeof CSlugRoute
+  ApiV1CheckoutRoute: typeof ApiV1CheckoutRoute
   ApiWebhooksMercadopagoRoute: typeof ApiWebhooksMercadopagoRoute
 }
 
@@ -332,6 +345,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/v1/checkout': {
+      id: '/api/v1/checkout'
+      path: '/api/v1/checkout'
+      fullPath: '/api/v1/checkout'
+      preLoaderRoute: typeof ApiV1CheckoutRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/webhooks/mercadopago': {
       id: '/api/webhooks/mercadopago'
       path: '/api/webhooks/mercadopago'
@@ -376,6 +396,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   TermosRoute: TermosRoute,
   CSlugRoute: CSlugRoute,
+  ApiV1CheckoutRoute: ApiV1CheckoutRoute,
   ApiWebhooksMercadopagoRoute: ApiWebhooksMercadopagoRoute,
 }
 export const routeTree = rootRouteImport

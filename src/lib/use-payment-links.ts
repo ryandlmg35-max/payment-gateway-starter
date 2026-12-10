@@ -11,6 +11,7 @@ export interface PaymentLinkWithProduct extends PaymentLinkRow {
     name: string;
     image_url: string | null;
     status: Database["public"]["Enums"]["product_status"];
+    category: string | null;
   } | null;
 }
 
@@ -27,7 +28,7 @@ export function usePaymentLinks(): UseQueryResult<Array<PaymentLinkWithProduct>>
     queryFn: async (): Promise<Array<PaymentLinkWithProduct>> => {
       const { data, error } = await supabase
         .from("payment_links")
-        .select("*, product:products(id, name, image_url, status)")
+        .select("*, product:products(id, name, image_url, status, category)")
         .order("created_at", { ascending: false });
       if (error !== null) {
         throw new Error(error.message);
