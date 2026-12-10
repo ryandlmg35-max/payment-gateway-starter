@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UseMutationResult, UseQueryResult } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { uploadProductImageServer } from "@/lib/products.functions";
 
 export type Product = Database["public"]["Tables"]["products"]["Row"];
 export type ProductKind = Database["public"]["Enums"]["product_kind"];
@@ -30,6 +31,17 @@ export interface ProductInput {
 const ALLOWED_IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
+async function fileToBase64(file: File): Promise<string> {
+  const buffer = await file.arrayBuffer();
+  const bytes = new Uint8Array(buffer);
+  const chunks: Array<string> = [];
+  const step = 32_768;
+  for (let i = 0; i < bytes.length; i += step) {
+    chunks.push(String.fromCodePoint(...bytes.subarray(i, i + step)));
+  }
+  return btoa(chunks.join(""));
+}
+
 export async function uploadProductImage(
   file: File,
 ): Promise<{ url: string; error: null } | { url: null; error: string }> {
@@ -39,21 +51,18 @@ export async function uploadProductImage(
   if (file.size > MAX_IMAGE_BYTES) {
     return { url: null, error: "A imagem deve ter no máximo 5 MB." };
   }
-  const { data: authData, error: authError } = await supabase.auth.getUser();
-  if (authError !== null || authData.user === null) {
-    return { url: null, error: "Sessão expirada. Entre novamente." };
+  try {
+    const base64Data = await fileToBase64(file);
+    return await uploadProductImageServer({
+      data: {
+        fileName: file.name,
+        contentType: file.type,
+        base64Data,
+      },
+    });
+  } catch {
+    return { url: null, error: "Não foi possível enviar a imagem. Tente novamente." };
   }
-  const ext = file.name.split(".").pop()?.toLowerCase().replaceAll(/[^a-z0-9]/gu, "") ?? "png";
-  const path = `${authData.user.id}/${crypto.randomUUID()}.${ext === "" ? "png" : ext}`;
-  const { error: uploadError } = await supabase.storage.from("product-images").upload(path, file, {
-    contentType: file.type,
-    upsert: false,
-  });
-  if (uploadError !== null) {
-    return { url: null, error: "Não foi possível enviar a imagem." };
-  }
-  const { data } = supabase.storage.from("product-images").getPublicUrl(path);
-  return { url: data.publicUrl, error: null };
 }
 
 export function useProducts(): UseQueryResult<Array<Product>> {
