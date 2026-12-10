@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { cleanDigits, isValidCPF } from "@/lib/cpf";
-import { STANDALONE_DYNAMIC_CATEGORY } from "@/lib/links.functions";
+import { STANDALONE_DYNAMIC_CATEGORY, STANDALONE_FIXED_CATEGORY } from "@/lib/links.functions";
 import type { PSPCapabilities, PSPPaymentStatus } from "@/lib/psp/types";
 
 export interface PublicCheckoutData {
@@ -9,6 +9,7 @@ export interface PublicCheckoutData {
   slug: string;
   priceCents: number;
   allowDynamicAmount: boolean;
+  isStandalone: boolean;
   productName: string;
   productDescription: string | null;
   productImageUrl: string | null;
@@ -75,11 +76,14 @@ export const getCheckoutBySlug = createServerFn({ method: "GET" })
     }
 
     const psp = getDefaultPSP();
+    const isDynamic = product.category === STANDALONE_DYNAMIC_CATEGORY;
+    const isStandalone = isDynamic || product.category === STANDALONE_FIXED_CATEGORY;
     return {
       linkId: link.id,
       slug: link.slug,
       priceCents: link.price_cents,
-      allowDynamicAmount: product.category === STANDALONE_DYNAMIC_CATEGORY,
+      allowDynamicAmount: isDynamic,
+      isStandalone,
       productName: product.name,
       productDescription: product.description,
       productImageUrl: resolvedImageUrl,

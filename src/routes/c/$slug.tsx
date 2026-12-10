@@ -1,7 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertCircle,
-  Box,
   Check,
   CheckCircle2,
   Clock,
@@ -11,7 +10,6 @@ import {
   QrCode,
   RefreshCw,
   ShieldCheck,
-  Sparkles,
   XCircle,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -286,32 +284,37 @@ function CheckoutPage(): ReactElement {
             {/* Resumo do produto */}
             <aside className="lg:col-span-5">
               <div className="glass glass-lit overflow-hidden rounded-3xl">
-                <div className="relative h-52 w-full bg-secondary/60">
-                  {checkout.productImageUrl === null ? (
-                    <div className="flex size-full items-center justify-center bg-gradient-to-br from-primary/20 via-transparent to-secondary">
-                      {checkout.productKind === "digital" ? (
-                        <Sparkles className="size-12 text-accent-foreground/60" />
-                      ) : (
-                        <Box className="size-12 text-accent-foreground/60" />
-                      )}
-                    </div>
-                  ) : (
+                {checkout.productImageUrl === null ? null : (
+                  <div className="relative h-52 w-full bg-secondary/60">
                     <img
                       src={checkout.productImageUrl}
-                      alt={checkout.productName}
+                      alt={displayTitle}
                       className="size-full object-cover"
                     />
-                  )}
-                  <Badge
-                    variant="outline"
-                    className="absolute left-4 top-4 border-white/15 bg-black/65 text-[11px] text-foreground backdrop-blur-md"
-                  >
-                    {checkout.productKind === "digital" ? "Produto digital" : "Produto físico"}
-                  </Badge>
-                </div>
+                    {checkout.isStandalone ? null : (
+                      <Badge
+                        variant="outline"
+                        className="absolute left-4 top-4 border-white/15 bg-black/65 text-[11px] text-foreground backdrop-blur-md"
+                      >
+                        {checkout.productKind === "digital" ? "Produto digital" : "Produto físico"}
+                      </Badge>
+                    )}
+                  </div>
+                )}
 
                 <div className="p-6">
-                  <h1 className="text-xl font-semibold tracking-tight text-foreground">{displayTitle}</h1>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-muted-foreground">
+                      Resumo do pedido
+                    </span>
+                    {checkout.productImageUrl === null && !checkout.isStandalone ? (
+                      <Badge variant="outline" className="border-border bg-secondary/60 text-[11px]">
+                        {checkout.productKind === "digital" ? "Digital" : "Físico"}
+                      </Badge>
+                    ) : null}
+                  </div>
+
+                  <h1 className="mt-2.5 text-2xl font-semibold tracking-tight text-foreground">{displayTitle}</h1>
                   {checkout.productDescription === null ? null : (
                     <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
                       {checkout.productDescription}
