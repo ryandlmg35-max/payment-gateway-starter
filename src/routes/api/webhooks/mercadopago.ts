@@ -21,7 +21,7 @@ const metadataSchema = z.object({
 
 const jsonRecordSchema = z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()]));
 
-function mergeMetadata(existing: Json, patch: Record<string, string | number | boolean | null>): Json {
+function mergeMetadata(existing: Json, patch: Record<string, string | number | boolean | null>): { [key: string]: Json | undefined } {
   const parsed = jsonRecordSchema.safeParse(existing);
   return parsed.success ? { ...parsed.data, ...patch } : patch;
 }

@@ -262,7 +262,11 @@ export const TOP_SELLERS: ReadonlyArray<RankedSeller> = [
 ];
 
 export function getTierById(id: PlaqueTierId): AwardTier {
-  return AWARD_TIERS.find((t) => t.id === id) ?? AWARD_TIERS[0];
+  const tier = AWARD_TIERS.find((t) => t.id === id) ?? AWARD_TIERS[0];
+  if (tier === undefined) {
+    throw new Error("No award tiers defined");
+  }
+  return tier;
 }
 
 export interface AwardProgress {
